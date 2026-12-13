@@ -54,7 +54,11 @@ in the palette's highlight colour, and opens into its page.
 
 - **Search Parameters** (`ui/searchParameters/searchParametersView.py`): one section per
   kind of search. **Start Search** checks the parameters (`services/searchParametersService.py`),
-  remembers them for the next launch, and hands them to the results tab.
+  remembers them for the next launch, and hands them to the results tab. Search folders
+  are picked with `ui/dialogs/folderPicker.py`, which takes several at once (Ctrl-click,
+  Shift-click). On Windows it opens the system's own folder dialog through COM (`ctypes`),
+  since Qt's native folder dialog returns only one folder; elsewhere, or if that fails, it
+  uses Qt's own dialog with extended selection.
 - **Search Results** (`ui/searchResults/searchResultsView.py`): runs the search on a
   thread (`services/searchWorkers.py`, `services/imageSearchService.py`) and shows the
   matches in a film strip (`ui/widgets/filmStrip.py`). `appConfig.filmStripOrientation`

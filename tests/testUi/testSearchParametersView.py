@@ -236,7 +236,7 @@ def answerTheFolderDialogWith(monkeypatch, section, answer):
         asked.append((title, start))
         return answer
 
-    monkeypatch.setattr(section, "chooseFolder", choose)
+    monkeypatch.setattr(section, "chooseFolders", choose)
     return asked
 
 
@@ -257,7 +257,7 @@ def testDoubleClickingAFolderOpensTheDialogThereAndReplacesIt(qtbot, tmp_path, m
     view.show()
     section = view.folderSection
     section.addFolders([first, second])
-    asked = answerTheFolderDialogWith(monkeypatch, section, child)
+    asked = answerTheFolderDialogWith(monkeypatch, section, [child])
 
     with qtbot.waitSignal(section.foldersChanged):
         doubleClick(qtbot, section.folderList, 1)
@@ -273,7 +273,7 @@ def testAParentFolderCanWidenTheSearch(qtbot, tmp_path, monkeypatch) -> None:
     view = makeView(qtbot)
     section = view.folderSection
     section.addFolders([child])
-    answerTheFolderDialogWith(monkeypatch, section, tmp_path)
+    answerTheFolderDialogWith(monkeypatch, section, [tmp_path])
 
     section.onFolderActivated(section.folderList.item(0))
 
@@ -284,7 +284,7 @@ def testCancellingTheDialogChangesNothing(qtbot, tmp_path, monkeypatch) -> None:
     view = makeView(qtbot)
     section = view.folderSection
     section.addFolders([tmp_path])
-    answerTheFolderDialogWith(monkeypatch, section, None)
+    answerTheFolderDialogWith(monkeypatch, section, [])
     changes: list[None] = []
     section.foldersChanged.connect(lambda: changes.append(None))
 
@@ -298,7 +298,7 @@ def testChoosingAFolderAlreadyListedLeavesItListedOnce(qtbot, tmp_path, monkeypa
     view = makeView(qtbot)
     section = view.folderSection
     section.addFolders([a, b, c])
-    answerTheFolderDialogWith(monkeypatch, section, a)
+    answerTheFolderDialogWith(monkeypatch, section, [a])
 
     section.onFolderActivated(section.folderList.item(2))
 
@@ -315,7 +315,7 @@ def testAMissingFolderOpensTheDialogAtItsNearestParentAndLosesItsMark(
     section = view.folderSection
     section.addFolders([gone])
     section.markMissing([gone])
-    asked = answerTheFolderDialogWith(monkeypatch, section, found)
+    asked = answerTheFolderDialogWith(monkeypatch, section, [found])
 
     section.onFolderActivated(section.folderList.item(0))
 
@@ -331,3 +331,56 @@ def testEveryFolderSaysItCanBeChanged(qtbot, tmp_path) -> None:
     view = makeView(qtbot)
     view.folderSection.addFolders([tmp_path])
     assert "Double-click" in view.folderSection.folderList.item(0).toolTip()
+
+
+def testAddFoldersAddsEveryFolderPicked(qtbot, tmp_path, monkeypatch) -> None:
+    a, b = tmp_path / "a", tmp_path / "b"
+    view = makeView(qtbot)
+    section = view.folderSection
+    asked = answerTheFolderDialogWith(monkeypatch, section, [a, b])
+
+    section.addFolderButton.click()
+
+    assert asked == [("Add Search Folders", None)]
+    assert section.folders() == [a, b]
+    assert section.addFolderButton.text() == "Add Folders..."
+    assert "Ctrl-click" in section.addFolderButton.toolTip()
+
+
+def testSeveralSubfoldersTakeTheFoldersPlaceInOrder(qtbot, tmp_path, monkeypatch) -> None:
+    first, holidays, last = tmp_path / "first", tmp_path / "holidays", tmp_path / "last"
+    beach, city = holidays / "beach", holidays / "city"
+    view = makeView(qtbot)
+    section = view.folderSection
+    section.addFolders([first, holidays, last])
+    answerTheFolderDialogWith(monkeypatch, section, [beach, city])
+
+    with qtbot.waitSignal(section.foldersChanged):
+        section.onFolderActivated(section.folderList.item(1))
+
+    assert section.folders() == [first, beach, city, last]
+    assert searchParametersService.loadParameters().folder.folders == [first, beach, city, last]
+
+
+def testAFolderCanBeKeptAndJoinedBySiblings(qtbot, tmp_path, monkeypatch) -> None:
+    a, b = tmp_path / "a", tmp_path / "b"
+    view = makeView(qtbot)
+    section = view.folderSection
+    section.addFolders([a])
+    answerTheFolderDialogWith(monkeypatch, section, [a, b])
+
+    section.onFolderActivated(section.folderList.item(0))
+
+    assert section.folders() == [a, b]
+
+
+def testPickedFoldersAlreadyListedAreNotListedTwice(qtbot, tmp_path, monkeypatch) -> None:
+    a, b, c, d = (tmp_path / name for name in "abcd")
+    view = makeView(qtbot)
+    section = view.folderSection
+    section.addFolders([a, b, c])
+    answerTheFolderDialogWith(monkeypatch, section, [a, d, d])
+
+    section.onFolderActivated(section.folderList.item(2))
+
+    assert section.folders() == [a, b, d]

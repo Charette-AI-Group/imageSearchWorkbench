@@ -7,6 +7,9 @@ them all at once.
 Double-clicking a listed folder (or pressing Enter on it) opens the folder
 dialog there, to pick a subfolder to narrow the search, a parent to widen it,
 or another folder altogether; the choice takes the old folder's place.
+
+Either dialog picks several folders at once: Ctrl-click each one, or
+Shift-click the first and last of a run.
 """
 
 from __future__ import annotations
@@ -18,7 +21,6 @@ from PySide6.QtGui import QFont, QIcon
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
-    QFileDialog,
     QFormLayout,
     QHBoxLayout,
     QLineEdit,
@@ -33,9 +35,12 @@ from PySide6.QtWidgets import (
 from imageSearchWorkbench.models.searchParameters import SearchParameters
 from imageSearchWorkbench.services.folderCheckService import nearestExistingFolder
 from imageSearchWorkbench.services.searchParametersService import parseExtensions
+from imageSearchWorkbench.ui.dialogs.folderPicker import chooseFolders
 from imageSearchWorkbench.ui.searchParameters.searchSection import SearchSection
 
-changeTip = "Double-click to change this folder, or pick a subfolder or parent folder."
+changeTip = ("Double-click to change this folder, or pick subfolders or a parent folder. "
+             "Ctrl-click picks several folders, Shift-click a run of them.")
+addTip = "Ctrl-click to pick several folders, or Shift-click the first and last of a run."
 missingTip = ("This folder was not found when the app opened. "
               "Double-click to choose another folder in its place.")
 
@@ -55,7 +60,8 @@ class FolderSection(SearchSection):
         self.folderList.itemSelectionChanged.connect(self.updateButtons)
         self.folderList.itemActivated.connect(self.onFolderActivated)
 
-        self.addFolderButton = QPushButton("Add Folder...")
+        self.addFolderButton = QPushButton("Add Folders...")
+        self.addFolderButton.setToolTip(addTip)
         self.addFolderButton.clicked.connect(self.onAddFolder)
         self.removeFolderButton = QPushButton("Remove Selected")
         self.removeFolderButton.clicked.connect(self.removeSelected)
@@ -94,19 +100,24 @@ class FolderSection(SearchSection):
 
     def addFolders(self, folders: list[Path]) -> None:
         """Add each folder once; adding one already listed does nothing."""
-        known = {str(path) for path in self.folders()}
-        added = False
-        for folder in folders:
-            text = str(folder)
-            if text not in known:
-                item = QListWidgetItem(text)
-                item.setToolTip(changeTip)
-                self.folderList.addItem(item)
-                known.add(text)
-                added = True
+        fresh = self.unlisted(folders)
+        for text in fresh:
+            self.folderList.addItem(self.makeItem(text))
         self.updateButtons()
-        if added:
+        if fresh:
             self.foldersChanged.emit()
+
+    def unlisted(self, folders: list[Path]) -> list[str]:
+        """The folders not listed yet, each once, in the order given."""
+        known = {str(path) for path in self.folders()}
+        return [text for text in dict.fromkeys(str(folder) for folder in folders)
+                if text not in known]
+
+    @staticmethod
+    def makeItem(text: str) -> QListWidgetItem:
+        item = QListWidgetItem(text)
+        item.setToolTip(changeTip)
+        return item
 
     def markMissing(self, missing: list[Path]) -> None:
         """Flag the listed folders that were not found; the rest are shown as normal."""
@@ -131,38 +142,32 @@ class FolderSection(SearchSection):
     def removeMissing(self) -> None:
         self.removeRows(lambda item: item.text() in self.missing)
 
-    def chooseFolder(self, title: str, start: Path | None) -> Path | None:
-        """Ask for a folder, opening at `start`; None when the dialog is cancelled."""
-        chosen = QFileDialog.getExistingDirectory(self, title, str(start or ""))
-        return Path(chosen) if chosen else None
+    def chooseFolders(self, title: str, start: Path | None) -> list[Path]:
+        """Ask for one or more folders, opening at `start`; empty when cancelled."""
+        return chooseFolders(self, title, start)
 
     def onAddFolder(self) -> None:
         start = self.folders()[-1] if self.folders() else None
-        chosen = self.chooseFolder("Add Search Folder", start)
-        if chosen is not None:
-            self.addFolders([chosen])
+        self.addFolders(self.chooseFolders("Add Search Folders", start))
 
     def onFolderActivated(self, item: QListWidgetItem) -> None:
         """Open the dialog at this folder, so a child or parent is one step away."""
         current = Path(item.text())
-        chosen = self.chooseFolder("Change Search Folder", nearestExistingFolder(current))
-        if chosen is not None and chosen != current:
+        chosen = self.chooseFolders("Change Search Folder", nearestExistingFolder(current))
+        if chosen and chosen != [current]:
             self.replaceFolder(self.folderList.row(item), chosen)
 
-    def replaceFolder(self, row: int, folder: Path) -> None:
-        """Put `folder` in place of the one at `row`, keeping its position.
+    def replaceFolder(self, row: int, folders: list[Path]) -> None:
+        """Put `folders` in place of the one at `row`, in order, keeping its position.
 
-        If `folder` is already listed elsewhere the row simply goes, so a folder
-        is never listed twice.
+        A folder already listed elsewhere is not added again, so a folder is
+        never listed twice; if all of them are, the row simply goes. The new
+        rows are not marked missing: they were just chosen, so they exist.
         """
-        item = self.folderList.item(row)
-        self.missing.discard(item.text())
-        if str(folder) in {str(path) for path in self.folders()}:
-            self.folderList.takeItem(row)
-        else:
-            item.setText(str(folder))
-            warning = self.style().standardIcon(QStyle.StandardPixmap.SP_MessageBoxWarning)
-            self.showMissing(item, warning)  # the folder just chosen exists
+        old = self.folderList.takeItem(row)
+        self.missing.discard(old.text())
+        for offset, text in enumerate(self.unlisted(folders)):
+            self.folderList.insertItem(row + offset, self.makeItem(text))
         self.updateButtons()
         self.foldersChanged.emit()
 
