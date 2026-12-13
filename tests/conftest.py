@@ -6,7 +6,7 @@ import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication
 
-from imagesSearchTool import appConfig
+from imageSearchWorkbench import appConfig
 
 
 @pytest.fixture(scope="session")
@@ -19,8 +19,9 @@ def qapp() -> QApplication:
 
 @pytest.fixture(autouse=True)
 def isolatedSettings(tmp_path, monkeypatch):
-    """Keep tests out of the real %APPDATA% settings file."""
+    """Keep tests out of the real %APPDATA% settings files, old name included."""
     monkeypatch.setattr(appConfig, "settingsFile", tmp_path / "settings.ini")
+    monkeypatch.setattr(appConfig, "legacySettingsFiles", [])
 
 
 @pytest.fixture(autouse=True)

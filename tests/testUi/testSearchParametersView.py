@@ -7,14 +7,14 @@ import datetime
 from PySide6.QtCore import Qt
 from searchFixtures import everythingSet
 
-from imagesSearchTool.models.searchParameters import (
+from imageSearchWorkbench.models.searchParameters import (
     SearchParameters,
     SimilarityMethod,
     SimilarityMode,
 )
-from imagesSearchTool.services import searchParametersService
-from imagesSearchTool.ui.searchParameters.searchParametersView import SearchParametersView
-from imagesSearchTool.ui.searchParameters.searchSection import SearchSection
+from imageSearchWorkbench.services import searchParametersService
+from imageSearchWorkbench.ui.searchParameters.searchParametersView import SearchParametersView
+from imageSearchWorkbench.ui.searchParameters.searchSection import SearchSection
 
 
 def makeView(qtbot) -> SearchParametersView:

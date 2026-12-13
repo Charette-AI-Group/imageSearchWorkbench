@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from PySide6.QtWidgets import QDialog
 
-from imagesSearchTool import appConfig
-from imagesSearchTool.ui.dialogs.aboutDialog import AboutDialog, aboutHtml, showAbout
+from imageSearchWorkbench import appConfig
+from imageSearchWorkbench.ui.dialogs.aboutDialog import AboutDialog, aboutHtml, showAbout
 
 
 def testAboutTextCarriesTheCredits() -> None:
@@ -59,7 +59,7 @@ def testEnterCannotOpenThePaymentPage(qtbot) -> None:
 def testShowAboutReportsWhetherItOpenedTheDonationPage(qtbot, monkeypatch) -> None:
     opened: list[str] = []
     monkeypatch.setattr(
-        "imagesSearchTool.ui.dialogs.aboutDialog.QDesktopServices.openUrl",
+        "imageSearchWorkbench.ui.dialogs.aboutDialog.QDesktopServices.openUrl",
         lambda url: opened.append(url.toString()) or True,
     )
 

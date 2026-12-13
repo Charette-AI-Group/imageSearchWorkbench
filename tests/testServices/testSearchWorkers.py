@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from searchFixtures import makeImages, withFolder
 
-from imagesSearchTool.services.searchWorkers import SearchWorker, ThumbnailLoader, loadThumbnail
+from imageSearchWorkbench.services.searchWorkers import SearchWorker, ThumbnailLoader, loadThumbnail
 
 
 def testAThumbnailFitsTheSizeAndKeepsItsShape(tmp_path) -> None:

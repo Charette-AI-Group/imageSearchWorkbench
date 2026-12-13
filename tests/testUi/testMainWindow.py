@@ -6,9 +6,9 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QKeySequence
 from searchFixtures import makeImages
 
-from imagesSearchTool import appConfig
-from imagesSearchTool.services import themeService, windowStateService
-from imagesSearchTool.ui.mainWindow import MainWindow
+from imageSearchWorkbench import appConfig
+from imageSearchWorkbench.services import themeService, windowStateService
+from imageSearchWorkbench.ui.mainWindow import MainWindow
 
 
 def testMainWindowOpens(qtbot) -> None:
@@ -17,7 +17,7 @@ def testMainWindowOpens(qtbot) -> None:
     mainWindow.show()
 
     assert mainWindow.isVisible()
-    assert mainWindow.windowTitle() == "Images Search Tool"
+    assert mainWindow.windowTitle() == "Image Search Workbench"
     assert mainWindow.statusBar().currentMessage() == "Ready"
 
 
@@ -130,7 +130,7 @@ def testAboutOpensTheDialogAndReportsADonation(qtbot, monkeypatch) -> None:
     mainWindow = MainWindow()
     qtbot.addWidget(mainWindow)
     monkeypatch.setattr(
-        "imagesSearchTool.ui.mainWindow.showAbout", lambda parent: True
+        "imageSearchWorkbench.ui.mainWindow.showAbout", lambda parent: True
     )
 
     mainWindow.onHelpAbout()
@@ -142,7 +142,7 @@ def openedUrls(monkeypatch) -> list[str]:
     """Collect what the app asked the desktop to open, and say it worked."""
     opened: list[str] = []
     monkeypatch.setattr(
-        "imagesSearchTool.ui.mainWindow.QDesktopServices.openUrl",
+        "imageSearchWorkbench.ui.mainWindow.QDesktopServices.openUrl",
         lambda url: opened.append(url.toString()) or True,
     )
     return opened
@@ -200,7 +200,7 @@ def testAMissingManualLeavesTheReaderAnAddress(qtbot, monkeypatch, tmp_path) -> 
     openedUrls(monkeypatch)
     shown: list[str] = []
     monkeypatch.setattr(
-        "imagesSearchTool.ui.mainWindow.QMessageBox.information",
+        "imageSearchWorkbench.ui.mainWindow.QMessageBox.information",
         lambda parent, title, text: shown.append(text),
     )
 

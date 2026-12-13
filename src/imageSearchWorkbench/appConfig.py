@@ -1,0 +1,78 @@
+"""Application configuration — paths, defaults, and metadata."""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+appName = "Image Search Workbench"
+appVersion = "0.1.0"
+organizationName = "Charette-AI-Group"
+
+# Help > About contents
+editorName = "Francois Charette, PhD"
+aiAgentName = "Claude - Opus 5"
+copyrightHolder = "Charette AI Group, LLC"
+# createNewApp rewrites the package name throughout, so this follows the repo
+# it actually creates without anyone having to remember to edit it.
+repoUrl = "https://github.com/Charette-AI-Group/imageSearchWorkbench"
+
+# Donate button, shared across the Charette AI Group applications so they look
+# like they come from the same place.
+donateUrl = "https://www.paypal.com/donate/?hosted_button_id=FEM4WLD7LHY36"
+donateColour = "#f0b232"
+donateTextColour = "#1f1e1b"
+donatePressedColour = "#d9991f"
+
+projectRoot = Path(__file__).resolve().parents[2]
+resourcesDir = Path(__file__).resolve().parent / "resources"
+
+# Help > User Manual. The copy in the checkout is what a new app has, and it is
+# enough: the menu item works from the first run rather than being a promise.
+manualPath = projectRoot / "docs" / "manual" / "README.md"
+# Publishing is opt-in. Set this once the manual is pushed somewhere that
+# renders markdown - GitHub shows screenshots that a local .md opened in an
+# editor does not - and the published copy becomes the preferred one, with the
+# local copy as the offline fallback. Left empty it stays local and no network
+# request is made at all, which is the honest default: a new app has nothing
+# published yet, and deriving a URL from repoUrl would hand most apps an
+# address that 404s and a wait to discover it.
+#     manualUrl = f"{repoUrl}/blob/main/docs/manual/README.md"
+manualUrl = ""
+# How long to wait for the published copy before falling back to the local one.
+manualTimeoutSeconds = 3.0
+
+appDataDir = Path(os.environ.get("APPDATA", str(Path.home()))) / appName
+settingsFile = appDataDir / "settings.ini"
+# Where settings lived under the app's earlier names, newest first. On the
+# first start under this name the newest one found is copied over once.
+legacySettingsFiles = [appDataDir.parent / "Images Search Tool" / "settings.ini"]
+windowTitle = appName
+defaultWindowWidth = 1000
+defaultWindowHeight = 760
+
+# How long closing the app waits for the startup folder check to end. A
+# vanished network share can stall that check; closing must not hang on it.
+folderCheckWaitMilliseconds = 5000
+
+# Search Results film strip. "vertical": the summary on top and every image as
+# wide as the tab, scrolling down through them. "horizontal": the summary on the
+# left and a row of thumbnails that share its width, scrolling once they reach
+# the minimum size.
+filmStripOrientation = "vertical"
+maxShownResults = 1000  # images listed at most; the summary says how many matched
+thumbnailLoadSize = 192  # px, the largest square thumbnail in a horizontal row
+filmStripMinThumbnail = 80  # px
+# Pictures are read as they come on screen and let go when scrolled far away;
+# this caps the memory the decoded ones may take at once.
+thumbnailMemoryMegabytes = 256
+resultsSummaryWidth = 320  # px, the summary's column beside a horizontal row
+
+# Search by text description: the models offered, first is the default. None is
+# wired up yet - they name what the Search Parameters tab lets you pick while
+# the search engines are being developed.
+textSearchModels = (
+    "OpenCLIP ViT-B-32 (Local)",
+    "OpenCLIP ViT-L-14 (Local)",
+    "SigLIP So400m (Local)",
+)

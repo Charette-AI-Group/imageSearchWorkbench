@@ -5,8 +5,8 @@ from __future__ import annotations
 from PySide6.QtGui import QColor, QFont, QPalette
 from PySide6.QtWidgets import QApplication, QWidget
 
-from imagesSearchTool.ui.widgets import fullWidthTabWidget, tabStyling
-from imagesSearchTool.ui.widgets.fullWidthTabWidget import FullWidthTabWidget
+from imageSearchWorkbench.ui.widgets import fullWidthTabWidget, tabStyling
+from imageSearchWorkbench.ui.widgets.fullWidthTabWidget import FullWidthTabWidget
 
 
 def tabsFillHalves(tabWidget: FullWidthTabWidget) -> bool:

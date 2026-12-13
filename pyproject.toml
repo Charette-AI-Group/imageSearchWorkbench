@@ -1,5 +1,5 @@
 [project]
-name = "images-search-tool"
+name = "image-search-workbench"
 version = "0.1.0"
 description = "Desktop tool for custom image search"
 requires-python = ">=3.14"
@@ -15,7 +15,7 @@ dev = [
 ]
 
 [project.scripts]
-images-search-tool = "imagesSearchTool.main:main"
+image-search-workbench = "imageSearchWorkbench.main:main"
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]
@@ -36,4 +36,4 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/imagesSearchTool"]
+packages = ["src/imageSearchWorkbench"]

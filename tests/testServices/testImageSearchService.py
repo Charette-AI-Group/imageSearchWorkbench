@@ -7,8 +7,8 @@ import os
 
 from searchFixtures import withFolder
 
-from imagesSearchTool.models.searchParameters import DateSource
-from imagesSearchTool.services import imageSearchService as search
+from imageSearchWorkbench.models.searchParameters import DateSource
+from imageSearchWorkbench.services import imageSearchService as search
 
 
 def touch(path, modified: datetime.date | None = None):

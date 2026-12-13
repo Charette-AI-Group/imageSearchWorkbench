@@ -1,6 +1,6 @@
-# Images Search Tool — user manual
+# Image Search Workbench — user manual
 
-Images Search Tool finds images in your folders by date, camera, likeness, or a
+Image Search Workbench finds images in your folders by date, camera, likeness, or a
 description in words. The app is under development. Today a search applies the folders, the
 file types, **File Name Contains**, and a date range on the file's modified date. The other
 criteria can already be set, and the results say which of them were not applied yet.

@@ -8,8 +8,8 @@ import pytest
 from PySide6.QtCore import Qt
 from searchFixtures import makeImages, withFolder
 
-from imagesSearchTool import appConfig
-from imagesSearchTool.ui.searchResults.searchResultsView import SearchResultsView
+from imageSearchWorkbench import appConfig
+from imageSearchWorkbench.ui.searchResults.searchResultsView import SearchResultsView
 
 
 @pytest.fixture
@@ -101,7 +101,7 @@ def testDoubleClickOpensTheImageInTheDefaultViewer(qtbot, views, tmp_path, monke
     (image,) = makeImages(tmp_path, "a.png")
     opened: list[str] = []
     monkeypatch.setattr(
-        "imagesSearchTool.ui.searchResults.searchResultsView.QDesktopServices.openUrl",
+        "imageSearchWorkbench.ui.searchResults.searchResultsView.QDesktopServices.openUrl",
         lambda url: opened.append(url.toLocalFile()) or True,
     )
     view = makeView(qtbot, views)
@@ -129,7 +129,7 @@ def testAnImageGoneSinceTheSearchIsAFailureWithAReason(qtbot, views, tmp_path) -
 def testNoViewerIsAFailureWithAReason(qtbot, views, tmp_path, monkeypatch) -> None:
     (image,) = makeImages(tmp_path, "a.png")
     monkeypatch.setattr(
-        "imagesSearchTool.ui.searchResults.searchResultsView.QDesktopServices.openUrl",
+        "imageSearchWorkbench.ui.searchResults.searchResultsView.QDesktopServices.openUrl",
         lambda url: False,
     )
     view = makeView(qtbot, views)

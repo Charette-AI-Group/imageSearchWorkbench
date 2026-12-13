@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from imagesSearchTool.ui.mainWindow import MainWindow
-from imagesSearchTool.ui.widgets.reportingView import ReportingView
+from imageSearchWorkbench.ui.mainWindow import MainWindow
+from imageSearchWorkbench.ui.widgets.reportingView import ReportingView
 
 longFailure = (
     "The device did not answer. The usual cause is another application holding "

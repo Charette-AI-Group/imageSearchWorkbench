@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from imagesSearchTool.services import folderCheckService
-from imagesSearchTool.services.folderCheckService import FolderCheckWorker
+from imageSearchWorkbench.services import folderCheckService
+from imageSearchWorkbench.services.folderCheckService import FolderCheckWorker
 
 
 def testOnlyTheMissingFoldersAreReportedInOrder(tmp_path) -> None:

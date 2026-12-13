@@ -7,12 +7,12 @@ import json
 
 from searchFixtures import everythingSet, withFolder
 
-from imagesSearchTool import appConfig
-from imagesSearchTool.models.searchParameters import (
+from imageSearchWorkbench import appConfig
+from imageSearchWorkbench.models.searchParameters import (
     SearchParameters,
     SimilarityMode,
 )
-from imagesSearchTool.services import searchParametersService as service
+from imageSearchWorkbench.services import searchParametersService as service
 
 
 def testAFolderIsAllASearchNeeds(tmp_path) -> None:
@@ -122,7 +122,7 @@ def testAnUnreadableValueFallsBackToItsDefault() -> None:
 
 
 def testACorruptSaveGivesTheDefaults() -> None:
-    from imagesSearchTool.services import settingsService
+    from imageSearchWorkbench.services import settingsService
 
     settingsService.writeValue(service.settingsKey, "{not json")
     assert service.loadParameters() == SearchParameters()

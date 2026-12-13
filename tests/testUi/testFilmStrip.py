@@ -8,7 +8,7 @@ from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QColor, QImage
 from PySide6.QtWidgets import QListView, QStyle
 
-from imagesSearchTool.ui.widgets.filmStrip import (
+from imageSearchWorkbench.ui.widgets.filmStrip import (
     FilmStrip,
     cellPadding,
     feedTileSize,

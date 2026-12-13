@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from PySide6.QtCore import Qt
 
-from imagesSearchTool.services import themeService
+from imageSearchWorkbench.services import themeService
 
 
 class StubStyleHints:

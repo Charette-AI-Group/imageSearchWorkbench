@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import QByteArray
 
-from imagesSearchTool.services import settingsService, windowStateService
+from imageSearchWorkbench.services import settingsService, windowStateService
 
 
 def testNothingIsRememberedOnTheFirstRun() -> None:

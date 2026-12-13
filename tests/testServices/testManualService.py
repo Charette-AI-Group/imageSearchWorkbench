@@ -6,8 +6,8 @@ import urllib.error
 
 import pytest
 
-from imagesSearchTool import appConfig
-from imagesSearchTool.services.manualService import ManualService
+from imageSearchWorkbench import appConfig
+from imageSearchWorkbench.services.manualService import ManualService
 
 publishedUrl = "https://example.invalid/manual"
 

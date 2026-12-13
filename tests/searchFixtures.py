@@ -7,7 +7,7 @@ from pathlib import Path
 
 from PySide6.QtGui import QColor, QImage
 
-from imagesSearchTool.models.searchParameters import (
+from imageSearchWorkbench.models.searchParameters import (
     DateSource,
     SearchParameters,
     SimilarityMethod,
