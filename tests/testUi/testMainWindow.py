@@ -6,7 +6,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QKeySequence
 
 from imagesSearchTool import appConfig
-from imagesSearchTool.services import themeService
+from imagesSearchTool.services import themeService, windowStateService
 from imagesSearchTool.ui.mainWindow import MainWindow
 
 
@@ -221,3 +221,53 @@ def testTheCheckRunsOffTheInterfaceThread(qtbot, monkeypatch) -> None:
     mainWindow.manualWorker.wait(5000)
     qtbot.waitUntil(lambda: mainWindow.manualWorker is None, timeout=5000)
     assert mainWindow.manualAction.isEnabled()
+
+
+def testTheWindowSavesItsGeometryOnCloseAndRestoresItNextTime(qtbot, monkeypatch) -> None:
+    """Placing it is Qt's job - restoreGeometry fits it to the screens there are - so
+    this checks the hand-off."""
+    first = MainWindow()
+    qtbot.addWidget(first)
+    first.show()
+    first.close()
+    saved = windowStateService.loadGeometry()
+    assert saved is not None and not saved.isEmpty()
+    restored: list = []
+    monkeypatch.setattr(MainWindow, "restoreGeometry",
+                        lambda self, state: restored.append(state) or True)
+
+    second = MainWindow()
+    qtbot.addWidget(second)
+
+    assert restored == [saved]
+
+
+def testAMovedAndResizedWindowReopensWhereItWasLeft(qtbot) -> None:
+    first = MainWindow()
+    qtbot.addWidget(first)
+    first.show()
+    first.setGeometry(120, 140, 900, 700)
+    qtbot.wait(20)
+    expected = first.geometry()
+    first.close()
+
+    second = MainWindow()
+    qtbot.addWidget(second)
+    second.show()
+
+    assert second.geometry() == expected
+
+
+def testTheFirstRunUsesTheDefaultSize(qtbot, monkeypatch) -> None:
+    """Nothing saved yet, so nothing to restore: the configured size."""
+    restored: list = []
+    monkeypatch.setattr(MainWindow, "restoreGeometry",
+                        lambda self, state: restored.append(state) or True)
+
+    mainWindow = MainWindow()
+    qtbot.addWidget(mainWindow)
+
+    assert restored == []
+    assert mainWindow.size().toTuple() == (
+        appConfig.defaultWindowWidth, appConfig.defaultWindowHeight
+    )

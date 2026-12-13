@@ -16,7 +16,7 @@ from PySide6.QtWidgets import QMainWindow, QMessageBox
 
 from imagesSearchTool import appConfig
 from imagesSearchTool.models.searchParameters import SearchParameters
-from imagesSearchTool.services import themeService
+from imagesSearchTool.services import themeService, windowStateService
 from imagesSearchTool.services.manualWorker import ManualWorker
 from imagesSearchTool.ui.dialogs.aboutDialog import showAbout
 from imagesSearchTool.ui.dialogs.errorDialog import showError
@@ -30,7 +30,11 @@ class MainWindow(QMainWindow):
     def __init__(self) -> None:
         super().__init__()
         self.setWindowTitle(appConfig.windowTitle)
+        # The first-run size; after that, wherever it was when last closed.
         self.resize(appConfig.defaultWindowWidth, appConfig.defaultWindowHeight)
+        savedGeometry = windowStateService.loadGeometry()
+        if savedGeometry is not None:
+            self.restoreGeometry(savedGeometry)
         self.manualWorker: ManualWorker | None = None
 
         self.buildMenuBar()
@@ -185,6 +189,8 @@ class MainWindow(QMainWindow):
         self.manualAction.setEnabled(True)
 
     def closeEvent(self, event: QCloseEvent) -> None:
+        # Where the window is, for the next start.
+        windowStateService.saveGeometry(self.saveGeometry())
         if self.manualWorker is not None:
             # Short, but a thread running into interpreter shutdown turns a
             # clean exit into a crash.

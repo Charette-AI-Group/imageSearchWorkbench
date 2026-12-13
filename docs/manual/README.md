@@ -5,6 +5,9 @@ description in words. The app is under development: you can set up a search and 
 but the searching itself is still being built, so the **Search Results** tab shows what you
 asked for rather than a list of matching images.
 
+The window opens where you left it, at the same size, including maximised. If it was last
+used on a monitor that is no longer attached, it comes back on a screen you have.
+
 ## The two tabs
 
 The tab you are on is shown in bold, with a coloured bar along its top.
