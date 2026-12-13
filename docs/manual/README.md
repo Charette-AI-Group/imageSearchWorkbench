@@ -56,6 +56,14 @@ anything it could not apply yet. Below it, the images it found, in folder order.
   Pictures far from where you are scrolled are let go again, so a long list of results never
   uses too much memory.
 - **Hover** over an image to see its full path.
+- **Rename** an image whose name does not match what it shows: select it, then click its name (or
+  press **F2**). Only the name is edited; the extension, such as `.jpg`, stays as it is and is
+  shown beside the box. As you type, the line above the box says whether the name can be used:
+  if another file in the same folder already has it, that is shown in red, and **Enter** does not
+  rename until you change it. **Enter** renames the file; **Esc** keeps the old name. Clicking
+  elsewhere renames too, unless the name has a problem, in which case the old name stays and the
+  status bar says why. Changing only capitals and small letters (`img` to `IMG`) is allowed. If
+  Windows refuses the rename (the image is open in another program, say), a message explains why.
 - **Double-click** an image, or select it and press Enter, to open it in the program Windows
   uses for that kind of file. Set that program in Windows Settings > Apps > Default apps.
 - At most 1000 images are listed. If more matched, the summary says how many and that the first

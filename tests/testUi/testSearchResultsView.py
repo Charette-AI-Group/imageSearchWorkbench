@@ -170,3 +170,47 @@ def testTheSummaryIsLeftOfAHorizontalStrip(qtbot, views, tmp_path, monkeypatch) 
 
     assert not view.filmStrip.isVertical()
     assert view.summaryLabel.geometry().right() < view.filmStrip.geometry().left()
+
+
+# ------------------------------------------------------------ renaming --
+
+
+def searchedFolder(qtbot, views, tmp_path) -> SearchResultsView:
+    makeImages(tmp_path, "IMG_1.png", "IMG_2.png")
+    view = makeView(qtbot, views)
+    view.showSearch(withFolder(tmp_path))
+    waitForSearch(qtbot, view)
+    return view
+
+
+def testRenamingAnImageRenamesItsFileAndShowsTheNewName(qtbot, views, tmp_path) -> None:
+    view = searchedFolder(qtbot, views, tmp_path)
+
+    with qtbot.waitSignal(view.statusMessage, check_params_cb=lambda m: m.startswith("Renamed")):
+        view.renameImage(0, "Sunset")
+
+    assert (tmp_path / "Sunset.png").exists() and not (tmp_path / "IMG_1.png").exists()
+    assert view.filmStrip.item(0).text() == "Sunset.png"
+    assert view.filmStrip.imagePath(0) == tmp_path / "Sunset.png"
+
+
+def testARenameThatFailsIsAFailureWithAReason(qtbot, views, tmp_path) -> None:
+    view = searchedFolder(qtbot, views, tmp_path)
+    (tmp_path / "Sunset.png").write_bytes(b"made meanwhile")
+
+    with qtbot.waitSignal(view.errorMessage) as failure:
+        view.renameImage(0, "Sunset")
+
+    title, message = failure.args
+    assert title == "Rename Image"
+    assert "IMG_1.png could not be renamed to Sunset.png" in message
+    assert "already exists" in message and "Choose another name." in message
+    assert view.filmStrip.item(0).text() == "IMG_1.png"
+    assert (tmp_path / "Sunset.png").read_bytes() == b"made meanwhile"
+
+
+def testANameGivenUpOnIsOnlyNoted(qtbot, views) -> None:
+    view = makeView(qtbot, views)
+    with qtbot.waitSignal(view.statusMessage) as status:
+        view.filmStrip.renameAbandoned.emit("Beach.jpg already exists in this folder.")
+    assert status.args == ["Not renamed: Beach.jpg already exists in this folder."]

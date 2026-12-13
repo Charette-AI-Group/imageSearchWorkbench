@@ -19,6 +19,11 @@ screen. The mouse wheel and dragging the slider still scroll smoothly.
 
 Double-clicking an image (or pressing Enter on it) emits `imageActivated`
 with its path; the strip does not decide what opening means.
+
+A name can be edited, as in File Explorer: click the name of the selected
+image, or press F2 (FilmStripDelegate draws the cells and hosts the editor).
+The strip does not rename files either: it emits `renameRequested`, and is
+told the new path with `setImagePath` once the file has been renamed.
 """
 
 from __future__ import annotations
@@ -26,8 +31,8 @@ from __future__ import annotations
 import math
 from pathlib import Path
 
-from PySide6.QtCore import QModelIndex, QPersistentModelIndex, QRect, QSize, Qt, Signal
-from PySide6.QtGui import QIcon, QImage, QPainter, QPalette, QPixmap, QResizeEvent
+from PySide6.QtCore import QEvent, QModelIndex, QPersistentModelIndex, QPoint, QSize, Qt, Signal
+from PySide6.QtGui import QIcon, QImage, QMouseEvent, QPainter, QPixmap, QResizeEvent
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QAbstractSlider,
@@ -37,13 +42,19 @@ from PySide6.QtWidgets import (
     QScrollBar,
     QSizePolicy,
     QStyle,
-    QStyledItemDelegate,
-    QStyleOptionViewItem,
     QWidget,
 )
 
-pathRole = Qt.ItemDataRole.UserRole
-cellPadding = 12  # px around each picture inside its cell
+from imageSearchWorkbench.services.backgroundTask import TaskRunner
+from imageSearchWorkbench.ui.widgets.filmStripDelegate import (
+    FilmStripDelegate,
+    cellPadding,
+    pathRole,
+)
+
+__all__ = ["FilmStrip", "cellPadding", "feedTileSize", "fitTile", "pathRole", "snappedStep",
+           "thumbnailSize"]
+
 labelLines = 1
 feedAspect = 3 / 4  # height over width of a feed frame: most photographs are 4:3
 defaultBudgetPixels = 64 * 1024 * 1024  # decoded pictures kept at once, about 256 MB
@@ -102,55 +113,14 @@ def fitTile(image: QImage, width: int, height: int) -> QPixmap:
     return tile
 
 
-class FilmStripDelegate(QStyledItemDelegate):
-    """Draws a cell as the strip's frame size says: the picture centred, its name under it.
-
-    Qt's own drawing for an icon view caps how wide an item may be, so a
-    full-width frame came out squeezed to the left. This sizes every cell to
-    the frame and paints it itself.
-    """
-
-    def __init__(self, strip: FilmStrip) -> None:
-        super().__init__(strip)
-        self.strip = strip
-
-    def sizeHint(self, option: QStyleOptionViewItem,
-                 index: QModelIndex | QPersistentModelIndex) -> QSize:
-        tile = self.strip.tileSize()
-        return QSize(tile.width() + cellPadding,
-                     tile.height() + self.strip.labelHeight() + cellPadding)
-
-    def paint(self, painter: QPainter, option: QStyleOptionViewItem,
-              index: QModelIndex | QPersistentModelIndex) -> None:
-        self.initStyleOption(option, index)
-        style = option.widget.style() if option.widget else self.strip.style()
-        # The selection and hover background, as the theme draws it.
-        style.drawPrimitive(QStyle.PrimitiveElement.PE_PanelItemViewItem, option, painter,
-                            option.widget)
-        tile = self.strip.tileSize()
-        rect = option.rect
-        frame = QRect(rect.left() + (rect.width() - tile.width()) // 2,
-                      rect.top() + cellPadding // 2, tile.width(), tile.height())
-        pixmap = option.icon.pixmap(tile)
-        shown = pixmap.deviceIndependentSize().toSize()
-        painter.drawPixmap(frame.left() + (frame.width() - shown.width()) // 2,
-                           frame.top() + (frame.height() - shown.height()) // 2, pixmap)
-        label = QRect(rect.left() + cellPadding // 2, frame.bottom() + 1,
-                      rect.width() - cellPadding, self.strip.labelHeight())
-        selected = bool(option.state & QStyle.StateFlag.State_Selected)
-        role = QPalette.ColorRole.HighlightedText if selected else QPalette.ColorRole.Text
-        painter.save()
-        painter.setPen(option.palette.color(role))
-        text = option.fontMetrics.elidedText(option.text, Qt.TextElideMode.ElideMiddle,
-                                             label.width())
-        painter.drawText(label, Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop, text)
-        painter.restore()
-
-
 class FilmStrip(QListWidget):
     imageActivated = Signal(Path)
     # (rows, width, height): read these pictures at this size, most wanted first.
     thumbnailsWanted = Signal(list, int, int)
+    # (row, new name without extension): rename that image's file.
+    renameRequested = Signal(int, str)
+    # Why an edited name was not used: the edit ended with a name that has a problem.
+    renameAbandoned = Signal(str)
 
     def __init__(
         self,
@@ -176,6 +146,9 @@ class FilmStrip(QListWidget):
         self.setTextElideMode(Qt.TextElideMode.ElideMiddle)
         self.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.setItemDelegate(FilmStripDelegate(self))
+        self.setEditTriggers(QAbstractItemView.EditTrigger.SelectedClicked
+                             | QAbstractItemView.EditTrigger.EditKeyPressed)
+        self.tasks = TaskRunner(self)  # reads the folder's names for the name editor
         self.setupDirection()
         self.placeholder = self.style().standardIcon(QStyle.StandardPixmap.SP_FileIcon)
         self.itemActivated.connect(self.onItemActivated)
@@ -217,12 +190,51 @@ class FilmStrip(QListWidget):
             item.setData(pathRole, str(path))
             item.setToolTip(str(path))
             item.setTextAlignment(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop)
+            item.setFlags(item.flags() | Qt.ItemFlag.ItemIsEditable)
             self.addItem(item)
         self.tile = QSize()  # force a re-fit: the count changed
         self.fitThumbnails()
 
     def images(self) -> list[Path]:
         return [Path(self.item(row).data(pathRole)) for row in range(self.count())]
+
+    def imagePath(self, row: int) -> Path | None:
+        item = self.item(row)
+        return Path(item.data(pathRole)) if item is not None else None
+
+    def setImagePath(self, row: int, path: Path) -> None:
+        """The image at `row` was renamed: show and keep its new name."""
+        item = self.item(row)
+        if item is not None:
+            item.setText(path.name)
+            item.setData(pathRole, str(path))
+            item.setToolTip(str(path))
+
+    # ---------------------------------------------------------- renaming --
+
+    def edit(self, index: QModelIndex | QPersistentModelIndex,
+             trigger: QAbstractItemView.EditTrigger | None = None,
+             event: QEvent | None = None) -> bool:
+        """Start renaming on F2, or on a click on the name of the selected image only.
+
+        A click on its picture selects it, and two open it; only the name is
+        for renaming, as in File Explorer.
+        """
+        if trigger is None:
+            return super().edit(index)
+        if (trigger == QAbstractItemView.EditTrigger.SelectedClicked
+                and isinstance(event, QMouseEvent)
+                and not self.isOnName(index, event.position().toPoint())):
+            return False
+        return super().edit(index, trigger, event)
+
+    def isOnName(self, index: QModelIndex | QPersistentModelIndex, point: QPoint) -> bool:
+        delegate = self.itemDelegate()
+        return isinstance(delegate, FilmStripDelegate) and delegate.labelRect(
+            self.visualRect(index)).contains(point)
+
+    def shutDown(self, waitMilliseconds: int) -> None:
+        self.tasks.shutDown(waitMilliseconds)
 
     def setThumbnail(self, index: int, width: int, height: int, image: QImage) -> None:
         """Put the picture read for row `index` on it.

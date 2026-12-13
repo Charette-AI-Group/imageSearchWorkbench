@@ -11,6 +11,10 @@ when they are on screen or about to be. A new search stops the previous one; res
 that is no longer current are dropped, so a slow old search can never paint
 over a newer one. Double-clicking an image opens it in the system's default
 viewer.
+
+A name edited in the strip is renamed here, on a background task, since a
+slow drive should not freeze the window. A rename that fails is a failure,
+so it goes to a dialog with the reason; a name given up on is only noted.
 """
 
 from __future__ import annotations
@@ -26,6 +30,8 @@ from imageSearchWorkbench import appConfig
 from imageSearchWorkbench.models.searchOutcome import SearchOutcome
 from imageSearchWorkbench.models.searchParameters import SearchParameters
 from imageSearchWorkbench.services import searchParametersService
+from imageSearchWorkbench.services.backgroundTask import TaskRunner
+from imageSearchWorkbench.services.renameService import describeRenameError, renameFile
 from imageSearchWorkbench.services.searchWorkers import (
     SearchWorker,
     StoppableWorker,
@@ -35,7 +41,8 @@ from imageSearchWorkbench.ui.widgets.filmStrip import FilmStrip
 from imageSearchWorkbench.ui.widgets.reportingView import ReportingView
 
 noSearchYet = "No search has been run yet. Set up a search on the Search Parameters tab."
-openHint = "Double-click an image to open it in your default viewer."
+openHint = ("Double-click an image to open it in your default viewer. "
+            "To rename one, click the name of the selected image, or press F2.")
 
 
 class SearchResultsView(ReportingView):
@@ -48,6 +55,7 @@ class SearchResultsView(ReportingView):
         # Stopped workers are kept referenced until their threads have ended.
         self.retiredWorkers: list[StoppableWorker] = []
         self.criteriaLines: list[str] = []
+        self.renames = TaskRunner(self)
 
         self.summaryLabel = QLabel(noSearchYet)
         self.summaryLabel.setObjectName("summaryLabel")
@@ -63,6 +71,8 @@ class SearchResultsView(ReportingView):
         self.filmStrip.setObjectName("filmStrip")
         self.filmStrip.imageActivated.connect(self.openImage)
         self.filmStrip.thumbnailsWanted.connect(self.onThumbnailsWanted)
+        self.filmStrip.renameRequested.connect(self.renameImage)
+        self.filmStrip.renameAbandoned.connect(self.onRenameAbandoned)
         self.filmStrip.hide()
         self.setLayout(self.buildLayout())
 
@@ -146,6 +156,8 @@ class SearchResultsView(ReportingView):
     def shutDown(self, waitMilliseconds: int) -> None:
         """Called as the app closes: threads must end before the interpreter does."""
         self.stopWorkers()
+        self.renames.shutDown(waitMilliseconds)
+        self.filmStrip.shutDown(waitMilliseconds)
         for worker in list(self.retiredWorkers):
             worker.wait(waitMilliseconds)
 
@@ -193,3 +205,27 @@ class SearchResultsView(ReportingView):
                              "Check that a default app is set for "
                              f"{path.suffix or 'this kind of'} files in Windows Settings "
                              "> Apps > Default apps.")
+
+    # ------------------------------------------------------------ rename --
+
+    def renameImage(self, row: int, newStem: str) -> None:
+        """Rename the image at `row` to `newStem`, keeping its extension."""
+        path = self.filmStrip.imagePath(row)
+        if path is None:
+            return
+        self.reportStatus(f"Renaming {path.name}...")
+        self.renames.run(lambda: renameFile(path, newStem),
+                         lambda renamed: self.onRenamed(row, path, renamed),
+                         lambda error: self.onRenameFailed(path, newStem, error))
+
+    def onRenamed(self, row: int, old: Path, new: Path) -> None:
+        if self.filmStrip.imagePath(row) == old:  # still the same results
+            self.filmStrip.setImagePath(row, new)
+        if new != old:
+            self.reportStatus(f"Renamed {old.name} to {new.name}.")
+
+    def onRenameFailed(self, path: Path, newStem: str, error: Exception) -> None:
+        self.reportError("Rename Image", describeRenameError(error, path, newStem))
+
+    def onRenameAbandoned(self, problem: str) -> None:
+        self.reportStatus(f"Not renamed: {problem}")

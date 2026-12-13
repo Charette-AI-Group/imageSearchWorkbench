@@ -73,7 +73,12 @@ in the palette's highlight colour, and opens into its page.
   screen are released, within `thumbnailMemoryMegabytes`. The scroll bar's arrow and page
   steps are snapped to the start of an image (`FilmStrip.onScrollAction`, `snappedStep`);
   the wheel and slider drags stay per-pixel. Double-clicking opens an image in the
-  system's default viewer.
+  system's default viewer. Names can be edited (click the selected image's name, or F2):
+  `ui/widgets/filmStripDelegate.py` draws the cells and hosts a `FileNameEditor`
+  (`ui/widgets/fileNameEditor.py`) that edits the name without its extension and checks it
+  live against the folder's names (`services/renameService.py`, read by a `TaskRunner`
+  from `services/backgroundTask.py`). The results view does the rename itself in the
+  background and reports a refusal in a dialog.
 
 `imageSearchService` applies the folders, file types, File Name Contains and the
 file-modified date today. Criteria it cannot apply yet are listed in
