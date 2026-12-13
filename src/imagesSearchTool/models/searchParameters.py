@@ -53,6 +53,8 @@ class DateExifCriteria:
     toDate: datetime.date = field(default_factory=datetime.date.today)
     cameraMake: str = ""  # matched as "contains", case ignored
     cameraModel: str = ""
+    # A whole file name or any part of one, matched as "contains", case ignored.
+    fileNameText: str = ""
     requireGps: bool = False
 
 

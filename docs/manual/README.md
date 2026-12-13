@@ -1,9 +1,9 @@
 # Images Search Tool — user manual
 
 Images Search Tool finds images in your folders by date, camera, likeness, or a
-description in words. The app is under development: you can set up a search and start it,
-but the searching itself is still being built, so the **Search Results** tab shows what you
-asked for rather than a list of matching images.
+description in words. The app is under development. Today a search applies the folders, the
+file types, **File Name Contains**, and a date range on the file's modified date. The other
+criteria can already be set, and the results say which of them were not applied yet.
 
 The window opens where you left it, at the same size, including maximised. If it was last
 used on a monitor that is no longer attached, it comes back on a screen you have.
@@ -20,7 +20,7 @@ ticked off is greyed out and plays no part in the search.
 | Section | What it does |
 |---------|--------------|
 | **Search Folders** | The folders to search. **Add Folder...** adds one, **Remove Selected** and **Clear All** take them away. **Include Subfolders** searches everything below them too. The folders are remembered for next time as soon as you change them. **File Types** lists the extensions that count as images, separated by commas. |
-| **Date and EXIF Data** | **Filter by Date** keeps images from a date range, by the date they were taken (from the camera's EXIF data) or the date the file was last modified. **Camera Make** and **Camera Model** keep images whose EXIF data contains that text. **Only Images with a GPS Location** keeps geotagged images. |
+| **Date and EXIF Data** | **Filter by Date** keeps images from a date range, by the date they were taken (from the camera's EXIF data) or the date the file was last modified. **Camera Make** and **Camera Model** keep images whose EXIF data contains that text. **File Name Contains** keeps images whose file name contains the text you type: a whole name such as *IMG_2041.jpg*, or any part of one such as *2041*. Upper and lower case count as the same. Leave it empty to accept any name. **Only Images with a GPS Location** keeps geotagged images. |
 | **Similar or Duplicate Images** | Finds duplicates within the search folders, or images that look like a reference image you choose. **Method** picks how images are compared, and **Similarity** sets how alike they must be. |
 | **Search by Text Description (AI Model)** | Finds images matching a description such as *a red canoe on a lake at sunset*, using the AI model you pick, keeping the best matches up to **Maximum Results**. |
 
@@ -40,5 +40,16 @@ Everything on this tab is remembered when you close the app.
 
 ### Search Results
 
-Lists the criteria of the last search. Matching images will be listed here once searching is
-built.
+Shows what the last search asked for and a film strip of the images it found, in folder order.
+
+- **The strip sizes itself.** The thumbnails share the width of the window, so a few images
+  show large and many show smaller. Once they would get too small to recognise, they stop
+  shrinking and a scroll bar appears under the strip instead. Widening the window enlarges them.
+- **Hover** over an image to see its full path.
+- **Double-click** an image, or select it and press Enter, to open it in the program Windows
+  uses for that kind of file. Set that program in Windows Settings > Apps > Default apps.
+- At most 1000 images are listed. If more matched, the summary says how many and that the first
+  1000 are shown.
+- Images the app cannot preview (HEIC, for example) show a plain file icon, and still open on
+  a double-click.
+- A folder that could not be read is named in the summary, since its images may be missing.

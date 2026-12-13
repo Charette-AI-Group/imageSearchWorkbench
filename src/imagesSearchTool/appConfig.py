@@ -52,6 +52,12 @@ defaultWindowHeight = 760
 # vanished network share can stall that check; closing must not hang on it.
 folderCheckWaitMilliseconds = 5000
 
+# Search Results film strip. Thumbnails share the strip's width, so few images
+# show large; they never shrink below the minimum - past that the strip scrolls.
+maxShownResults = 1000  # images listed at most; the summary says how many matched
+thumbnailLoadSize = 192  # px, the size thumbnails are read at (and the largest shown)
+filmStripMinThumbnail = 80  # px
+
 # Search by text description: the models offered, first is the default. None is
 # wired up yet - they name what the Search Parameters tab lets you pick while
 # the search engines are being developed.

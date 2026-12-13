@@ -5,6 +5,8 @@ from __future__ import annotations
 import datetime
 from pathlib import Path
 
+from PySide6.QtGui import QColor, QImage
+
 from imagesSearchTool.models.searchParameters import (
     DateSource,
     SearchParameters,
@@ -29,6 +31,7 @@ def everythingSet(tmp_path) -> SearchParameters:
     dateExif.fromDate = datetime.date(2020, 2, 3)
     dateExif.toDate = datetime.date(2021, 4, 5)
     dateExif.cameraMake = "Canon"
+    dateExif.fileNameText = "IMG_20"
     similarity = parameters.similarity
     similarity.enabled = True
     similarity.mode = SimilarityMode.similarTo
@@ -39,3 +42,16 @@ def everythingSet(tmp_path) -> SearchParameters:
     parameters.textSearch.query = "dog"
     parameters.textSearch.maxResults = 12
     return parameters
+
+
+def makeImages(folder: Path, *names: str, size: tuple[int, int] = (40, 30)) -> list[Path]:
+    """Real, small image files, so thumbnails can be read from them."""
+    folder.mkdir(parents=True, exist_ok=True)
+    paths = []
+    for name in names:
+        image = QImage(*size, QImage.Format.Format_RGB32)
+        image.fill(QColor("#3070c0"))
+        path = folder / name
+        assert image.save(str(path)), path
+        paths.append(path)
+    return paths

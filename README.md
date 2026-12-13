@@ -55,8 +55,14 @@ in the palette's highlight colour, and opens into its page.
 - **Search Parameters** (`ui/searchParameters/searchParametersView.py`): one section per
   kind of search. **Start Search** checks the parameters (`services/searchParametersService.py`),
   remembers them for the next launch, and hands them to the results tab.
-- **Search Results** (`ui/searchResults/searchResultsView.py`): shows what was asked for.
-  The search engines themselves are not built yet.
+- **Search Results** (`ui/searchResults/searchResultsView.py`): runs the search on a
+  thread (`services/searchWorkers.py`, `services/imageSearchService.py`) and shows the
+  matches in a self-sizing film strip (`ui/widgets/filmStrip.py`), with thumbnails read
+  on a second thread. Double-clicking opens an image in the system's default viewer.
+
+`imageSearchService` applies the folders, file types, File Name Contains and the
+file-modified date today. Criteria it cannot apply yet are listed in
+`notAppliedYet`; take a criterion off that list when its engine lands.
 
 ## Adding a search option
 

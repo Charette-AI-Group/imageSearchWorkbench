@@ -205,3 +205,23 @@ def testNoFoldersMeansNoCheck(qtbot) -> None:
     view = makeView(qtbot)
     view.checkFolders()
     assert view.folderCheckWorker is None
+
+
+def testTheFileNameTextIsTrimmedAndOptional(qtbot) -> None:
+    view = makeView(qtbot)
+    section = view.dateExifSection
+    section.setChecked(True)
+    assert view.parameters().dateExif.fileNameText == ""
+
+    section.fileNameEdit.setText("  IMG_2041  ")
+
+    assert view.parameters().dateExif.fileNameText == "IMG_2041"
+
+
+def testTheFileNameFieldIsGreyedOutWithItsSection(qtbot) -> None:
+    view = makeView(qtbot)  # kept: the view owns the section
+    section = view.dateExifSection
+    section.setChecked(False)
+    assert not section.fileNameEdit.isEnabled()
+    section.setChecked(True)
+    assert section.fileNameEdit.isEnabled()

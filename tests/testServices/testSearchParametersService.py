@@ -126,3 +126,32 @@ def testACorruptSaveGivesTheDefaults() -> None:
 
     settingsService.writeValue(service.settingsKey, "{not json")
     assert service.loadParameters() == SearchParameters()
+
+
+def testAFileNameMatchesWholeOrInPartWithCaseIgnored() -> None:
+    matches = service.fileNameMatches
+    assert matches("IMG_2041.jpg", "IMG_2041.jpg")  # the whole name
+    assert matches("IMG_2041.jpg", "2041")  # part of it
+    assert matches("IMG_2041.jpg", "img_20")  # case ignored
+    assert matches("IMG_2041.jpg", " 2041 ")  # stray spaces typed around it
+    assert not matches("IMG_2041.jpg", "2042")
+
+
+def testAnEmptyFileNameTextMatchesAnything() -> None:
+    assert service.fileNameMatches("anything.png", "")
+
+
+def testTheFileNameTextIsDescribedOnlyWhenGiven(tmp_path) -> None:
+    parameters = withFolder(tmp_path)
+    parameters.dateExif.enabled = True
+    assert not any("File name" in line for line in service.describe(parameters))
+
+    parameters.dateExif.fileNameText = "2041"
+    assert 'File name contains "2041"' in service.describe(parameters)
+
+
+def testASaveFromBeforeTheFileNameFieldStillLoads(tmp_path) -> None:
+    stored = json.dumps({"dateExif": {"enabled": True, "cameraMake": "Canon"}})
+    loaded = service.fromJson(stored)
+    assert loaded.dateExif.cameraMake == "Canon"
+    assert loaded.dateExif.fileNameText == ""

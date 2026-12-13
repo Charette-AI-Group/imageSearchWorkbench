@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QKeySequence
+from searchFixtures import makeImages
 
 from imagesSearchTool import appConfig
 from imagesSearchTool.services import themeService, windowStateService
@@ -33,16 +34,19 @@ def testTheMainTabsAreSearchParametersThenSearchResults(qtbot) -> None:
     assert tabs.property("topLevelTabs") is True  # the open tab is highlighted
 
 
-def testAStartedSearchBringsTheResultsTabForward(qtbot, tmp_path) -> None:
+def testAStartedSearchBringsTheResultsTabForwardWithItsImages(qtbot, tmp_path) -> None:
+    makeImages(tmp_path, "a.png", "b.png")
     mainWindow = MainWindow()
     qtbot.addWidget(mainWindow)
     mainWindow.searchParametersView.folderSection.addFolders([tmp_path])
 
     mainWindow.searchParametersView.startSearchButton.click()
 
-    assert mainWindow.tabWidget.currentWidget() is mainWindow.searchResultsView
-    assert str(tmp_path) in mainWindow.searchResultsView.summaryLabel.text()
-    assert "not built yet" in mainWindow.statusBar().currentMessage()
+    results = mainWindow.searchResultsView
+    assert mainWindow.tabWidget.currentWidget() is results
+    assert str(tmp_path) in results.summaryLabel.text()
+    qtbot.waitUntil(lambda: results.filmStrip.count() == 2, timeout=5000)
+    assert mainWindow.statusBar().currentMessage() == "Found 2 images."
 
 
 def testAnIncompleteSearchStaysOnItsTabAndSaysWhy(qtbot) -> None:

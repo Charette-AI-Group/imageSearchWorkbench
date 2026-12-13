@@ -194,6 +194,7 @@ class MainWindow(QMainWindow):
         # Where the window is and what the search form holds, for the next start.
         windowStateService.saveGeometry(self.saveGeometry())
         self.searchParametersView.shutDown(appConfig.folderCheckWaitMilliseconds)
+        self.searchResultsView.shutDown(appConfig.folderCheckWaitMilliseconds)
         if self.manualWorker is not None:
             # Short, but a thread running into interpreter shutdown turns a
             # clean exit into a crash.

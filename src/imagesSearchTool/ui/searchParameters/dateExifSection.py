@@ -1,4 +1,4 @@
-"""Date and EXIF Data: when an image was taken, and what took it."""
+"""Date and EXIF Data: when an image was taken, what took it, and what it is called."""
 
 from __future__ import annotations
 
@@ -52,12 +52,22 @@ class DateExifSection(SearchSection):
         self.cameraMakeEdit.setPlaceholderText("Any (e.g. Canon)")
         self.cameraModelEdit = QLineEdit()
         self.cameraModelEdit.setPlaceholderText("Any (e.g. EOS R6)")
+        self.fileNameEdit = QLineEdit()
+        self.fileNameEdit.setObjectName("fileNameEdit")
+        self.fileNameEdit.setPlaceholderText(
+            "Any (a whole name, e.g. IMG_2041.jpg, or part of one, e.g. 2041)"
+        )
+        self.fileNameEdit.setToolTip(
+            "Keep images whose file name contains this text. Upper and lower case are the same."
+        )
+        self.fileNameEdit.setClearButtonEnabled(True)
         self.requireGpsCheck = QCheckBox("Only Images with a GPS Location")
 
         form = QFormLayout(self)
         form.addRow(self.filterByDateCheck, dateRow)
         form.addRow("Camera Make:", self.cameraMakeEdit)
         form.addRow("Camera Model:", self.cameraModelEdit)
+        form.addRow("File Name Contains:", self.fileNameEdit)
         form.addRow(self.requireGpsCheck)
         self.updateDateControls()
 
@@ -75,6 +85,7 @@ class DateExifSection(SearchSection):
         self.toDateEdit.setDate(QDate(criteria.toDate))
         self.cameraMakeEdit.setText(criteria.cameraMake)
         self.cameraModelEdit.setText(criteria.cameraModel)
+        self.fileNameEdit.setText(criteria.fileNameText)
         self.requireGpsCheck.setChecked(criteria.requireGps)
         self.updateDateControls()
 
@@ -87,4 +98,5 @@ class DateExifSection(SearchSection):
         criteria.toDate = self.toDateEdit.date().toPython()
         criteria.cameraMake = self.cameraMakeEdit.text().strip()
         criteria.cameraModel = self.cameraModelEdit.text().strip()
+        criteria.fileNameText = self.fileNameEdit.text().strip()
         criteria.requireGps = self.requireGpsCheck.isChecked()
