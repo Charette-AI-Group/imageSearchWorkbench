@@ -1,65 +1,93 @@
-"""Tests for the film strip and its sizing."""
+"""Tests for the film strip: the full-width feed, the count-sized row, and reading on demand."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
-import pytest
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QColor, QImage
 from PySide6.QtWidgets import QListView, QStyle
 
 from imagesSearchTool.ui.widgets.filmStrip import (
     FilmStrip,
     cellPadding,
-    squareTile,
+    feedTileSize,
+    fitTile,
     thumbnailSize,
 )
 
 minimum, maximum = 80, 192
-
-
-def testFewImagesShowLargeCappedAtTheMaximum() -> None:
-    assert thumbnailSize(1, 1000, minimum, maximum) == maximum
-    assert thumbnailSize(2, 1000, minimum, maximum) == maximum
-
-
-def testMoreImagesShareTheLength() -> None:
-    assert thumbnailSize(8, 1000, minimum, maximum) == 1000 // 8 - cellPadding
-
-
-def testAVerticalCellAlsoMakesRoomForTheName() -> None:
-    """The name sits under the picture, so down a column it takes length too."""
-    assert thumbnailSize(8, 1000, minimum, maximum, overhead=30) == 1000 // 8 - 30
-
-
-def testThumbnailsNeverShrinkBelowTheMinimum() -> None:
-    assert thumbnailSize(500, 1000, minimum, maximum) == minimum
-
-
 vertical, horizontal = Qt.Orientation.Vertical, Qt.Orientation.Horizontal
-bothWays = pytest.mark.parametrize(
-    "orientation", [vertical, horizontal], ids=["vertical", "horizontal"]
-)
 
 
-def makeStrip(qtbot, count: int, length: int = 1000,
-              orientation: Qt.Orientation = vertical) -> FilmStrip:
-    """A strip `length` px long in its own direction."""
-    strip = FilmStrip(minimum, maximum, orientation)
+def picture(width: int = 30, height: int = 30, colour: str = "red") -> QImage:
+    image = QImage(width, height, QImage.Format.Format_RGB32)
+    image.fill(QColor(colour))
+    return image
+
+
+def makeStrip(qtbot, count: int, size: tuple[int, int] = (900, 600),
+              orientation: Qt.Orientation = vertical, budgetPixels: int | None = None) -> FilmStrip:
+    extra = {} if budgetPixels is None else {"budgetPixels": budgetPixels}
+    strip = FilmStrip(minimum, maximum, orientation, **extra)
     qtbot.addWidget(strip)
-    strip.resize(*((300, length) if orientation == vertical else (length, 300)))
+    strip.resize(*size)
     strip.show()
     strip.setImages([Path(f"C:/photos/{number}.jpg") for number in range(count)])
     return strip
 
 
-def thickness(strip: FilmStrip) -> int:
-    return strip.width() if strip.isVertical() else strip.height()
+def wantedRequests(strip: FilmStrip) -> list[tuple[list[int], int, int]]:
+    requests: list = []
+    strip.thumbnailsWanted.connect(
+        lambda rows, width, height: requests.append((rows, width, height))
+    )
+    return requests
 
 
-def alongScrollBar(strip: FilmStrip):
-    return strip.verticalScrollBar() if strip.isVertical() else strip.horizontalScrollBar()
+def scrollToEnd(qtbot, strip: FilmStrip) -> None:
+    """Once Qt has laid the list out, which is when the scroll range is known."""
+    bar = strip.verticalScrollBar()
+    qtbot.waitUntil(lambda: bar.maximum() > 0, timeout=2000)
+    bar.setValue(bar.maximum())
+
+
+def showsPlaceholder(strip: FilmStrip, row: int) -> bool:
+    return strip.item(row).icon().pixmap(16).toImage() == strip.placeholder.pixmap(16).toImage()
+
+
+# -------------------------------------------------------------- sizing --
+
+
+def testFewImagesInARowShowLargeCappedAtTheMaximum() -> None:
+    assert thumbnailSize(2, 1000, minimum, maximum) == maximum
+
+
+def testMoreImagesInARowShareTheLength() -> None:
+    assert thumbnailSize(8, 1000, minimum, maximum) == 1000 // 8 - cellPadding
+
+
+def testRowThumbnailsNeverShrinkBelowTheMinimum() -> None:
+    assert thumbnailSize(500, 1000, minimum, maximum) == minimum
+
+
+def testAFeedFrameIsAsWideAsTheStripAndFourByThree() -> None:
+    assert feedTileSize(812, 2000, 20, minimum) == QSize(800, 600)
+
+
+def testAFeedFrameIsNeverTallerThanTheStripCanShow() -> None:
+    """A whole picture with its name always fits on screen."""
+    assert feedTileSize(812, 400, 20, minimum) == QSize(800, 400 - 20 - cellPadding)
+
+
+def testAPictureIsCentredOnAClearFrame() -> None:
+    tile = fitTile(picture(30, 60), 100, 60).toImage()
+    assert tile.size().toTuple() == (100, 60)
+    assert tile.pixelColor(0, 0).alpha() == 0  # the padding is clear, not a border
+    assert tile.pixelColor(50, 30) == QColor("red")
+
+
+# --------------------------------------------------------------- feed --
 
 
 def testTheStripRunsVerticallyByDefault(qtbot) -> None:
@@ -69,64 +97,116 @@ def testTheStripRunsVerticallyByDefault(qtbot) -> None:
     assert strip.flow() == QListView.Flow.TopToBottom
 
 
-@bothWays
-def testTheThumbnailsShrinkAsImagesAreAdded(qtbot, orientation) -> None:
-    few = makeStrip(qtbot, 2, orientation=orientation)
-    many = makeStrip(qtbot, 6, orientation=orientation)
+def testEveryImageInTheFeedIsAsWideAsTheStrip(qtbot) -> None:
+    one, many = makeStrip(qtbot, 1), makeStrip(qtbot, 40)
+    frame = 2 * one.frameWidth()
+    assert one.tileSize().width() == 900 - frame - cellPadding
+    # Many images do not make them smaller: the feed scrolls instead, giving up
+    # only the width its scroll bar takes.
+    extent = many.style().pixelMetric(QStyle.PixelMetric.PM_ScrollBarExtent)
+    assert many.tileSize().width() == 900 - frame - extent - cellPadding
+    qtbot.waitUntil(lambda: many.verticalScrollBar().isVisible(), timeout=2000)
+
+
+def testASingleImageNeedsNoScrolling(qtbot) -> None:
+    assert not makeStrip(qtbot, 1).needsScrolling()
+
+
+def testWideningTheStripWidensItsImages(qtbot) -> None:
+    strip = makeStrip(qtbot, 3, size=(600, 600))
+    before = strip.tileSize().width()
+
+    strip.resize(1000, 600)
+
+    qtbot.waitUntil(lambda: strip.tileSize().width() > before, timeout=2000)
+
+
+# ---------------------------------------------------------------- row --
+
+
+def testARowsThumbnailsShrinkAsImagesAreAdded(qtbot) -> None:
+    few = makeStrip(qtbot, 2, size=(1000, 300), orientation=horizontal)
+    many = makeStrip(qtbot, 6, size=(1000, 300), orientation=horizontal)
     assert few.thumbnailEdge() > many.thumbnailEdge()
-    assert few.iconSize().width() == few.thumbnailEdge()
+    assert few.height() > many.height()  # as tall as its thumbnails
 
 
-@bothWays
-def testTheStripIsOnlyAsThickAsItsThumbnails(qtbot, orientation) -> None:
-    few = makeStrip(qtbot, 2, orientation=orientation)
-    many = makeStrip(qtbot, 6, orientation=orientation)
-    assert thickness(few) > thickness(many)
-    assert thickness(few) >= few.thumbnailEdge()
+def testACrowdedRowScrollsAtTheMinimum(qtbot) -> None:
+    row = makeStrip(qtbot, 60, size=(1000, 300), orientation=horizontal)
+    assert row.thumbnailEdge() == minimum and row.needsScrolling()
+    qtbot.waitUntil(lambda: row.horizontalScrollBar().isVisible(), timeout=2000)
 
 
-@bothWays
-def testTheScrollBarAppearsOnlyOnceTheMinimumIsReached(qtbot, orientation) -> None:
-    fits = makeStrip(qtbot, 6, orientation=orientation)
-    assert not fits.needsScrolling()
-    qtbot.waitUntil(lambda: not alongScrollBar(fits).isVisible(), timeout=2000)
-
-    crowded = makeStrip(qtbot, 60, orientation=orientation)
-    assert crowded.thumbnailEdge() == minimum
-    assert crowded.needsScrolling()
-    qtbot.waitUntil(lambda: alongScrollBar(crowded).isVisible(), timeout=2000)
+# --------------------------------------------------- reading on demand --
 
 
-def testAScrollingColumnMakesRoomForItsScrollBar(qtbot) -> None:
-    """So the scroll bar never covers the pictures or their names."""
-    fits, crowded = makeStrip(qtbot, 2), makeStrip(qtbot, 60)
-    frame = 2 * fits.frameWidth()
-    assert fits.width() == fits.gridSize().width() + frame
-    extent = crowded.style().pixelMetric(QStyle.PixelMetric.PM_ScrollBarExtent)
-    assert crowded.width() == crowded.gridSize().width() + 2 * crowded.frameWidth() + extent
+def testOnlyTheImagesOnScreenAndAScreenAheadAreAskedFor(qtbot) -> None:
+    strip = makeStrip(qtbot, 40)
+    requests = wantedRequests(strip)
+
+    strip.requestVisibleThumbnails()
+
+    rows, width, height = requests[-1]
+    visible = strip.visibleRows()
+    assert rows[: len(visible)] == list(visible)  # what is on screen comes first
+    assert len(rows) <= 2 * len(visible) + 1  # plus a screenful ahead, not all 40
+    assert QSize(width, height) == strip.tileSize()
 
 
-@bothWays
-def testLengtheningTheStripRefitsTheThumbnails(qtbot, orientation) -> None:
-    strip = makeStrip(qtbot, 6, length=600, orientation=orientation)
-    before = strip.thumbnailEdge()
+def testScrollingAsksForTheNewlyShownImages(qtbot) -> None:
+    strip = makeStrip(qtbot, 40)
+    requests = wantedRequests(strip)
 
-    strip.resize(*((strip.width(), 1200) if strip.isVertical() else (1200, strip.height())))
+    scrollToEnd(qtbot, strip)
 
-    qtbot.waitUntil(lambda: strip.thumbnailEdge() > before, timeout=2000)
+    assert requests and 39 in requests[-1][0]
 
 
-def testAThumbnailReplacesThePlaceholder(qtbot) -> None:
+def testALoadedImageIsNotAskedForAgain(qtbot) -> None:
+    strip = makeStrip(qtbot, 3)
+    tile = strip.tileSize()
+    strip.setThumbnail(0, tile.width(), tile.height(), picture())
+    requests = wantedRequests(strip)
+
+    strip.requestVisibleThumbnails()
+
+    assert 0 not in requests[-1][0]
+
+
+def testAPictureReadForAnOldSizeIsDropped(qtbot) -> None:
+    """The strip was resized meanwhile; a fresh request at the new size is on its way."""
     strip = makeStrip(qtbot, 2)
-    placeholder = strip.item(0).icon().cacheKey()
-    picture = QImage(30, 30, QImage.Format.Format_RGB32)
-    picture.fill(QColor("red"))
 
-    strip.setThumbnail(0, picture)
-    strip.setThumbnail(1, QImage())  # unreadable: keeps the placeholder
+    strip.setThumbnail(0, 10, 10, picture())
 
-    assert strip.item(0).icon().cacheKey() != placeholder
-    assert strip.item(1).icon().pixmap(16).toImage() == strip.placeholder.pixmap(16).toImage()
+    assert showsPlaceholder(strip, 0)
+    assert 0 not in strip.loaded
+
+
+def testAnUnreadablePictureKeepsThePlaceholderAndIsNotAskedAgain(qtbot) -> None:
+    strip = makeStrip(qtbot, 2)
+    tile = strip.tileSize()
+
+    strip.setThumbnail(1, tile.width(), tile.height(), QImage())
+
+    assert showsPlaceholder(strip, 1)
+    assert strip.loaded[1] == tile
+
+
+def testFarAwayPicturesAreLetGoToBoundMemory(qtbot) -> None:
+    """A tiny budget: only the rows around the screen keep their pictures."""
+    strip = makeStrip(qtbot, 40, budgetPixels=1)
+    tile = strip.tileSize()
+    for row in range(40):
+        strip.setThumbnail(row, tile.width(), tile.height(), picture())
+
+    scrollToEnd(qtbot, strip)
+
+    assert 0 not in strip.loaded and 39 in strip.loaded
+    assert showsPlaceholder(strip, 0)
+
+
+# -------------------------------------------------------------- items --
 
 
 def testEachImageIsNamedAndShowsItsPath(qtbot) -> None:
@@ -136,22 +216,8 @@ def testEachImageIsNamedAndShowsItsPath(qtbot) -> None:
     assert strip.images() == [Path("C:/photos/0.jpg")]
 
 
-def testDoubleClickingAnImageReportsItsPath(qtbot) -> None:
+def testActivatingAnImageReportsItsPath(qtbot) -> None:
     strip = makeStrip(qtbot, 3)
     with qtbot.waitSignal(strip.imageActivated) as activated:
         strip.itemActivated.emit(strip.item(1))
     assert activated.args == [Path("C:/photos/1.jpg")]
-
-
-def testTallAndWidePicturesGetTheSameSquareSoTheNamesLineUp() -> None:
-    tall = QImage(30, 60, QImage.Format.Format_RGB32)
-    wide = QImage(60, 30, QImage.Format.Format_RGB32)
-    for picture in (tall, wide):
-        picture.fill(QColor("red"))
-
-    tallTile, wideTile = squareTile(tall), squareTile(wide)
-
-    assert tallTile.size().toTuple() == wideTile.size().toTuple() == (60, 60)
-    corner = tallTile.toImage().pixelColor(0, 0)
-    assert corner.alpha() == 0  # the padding is clear, not a coloured border
-    assert tallTile.toImage().pixelColor(30, 30) == QColor("red")

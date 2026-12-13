@@ -40,13 +40,16 @@ Everything on this tab is remembered when you close the app.
 
 ### Search Results
 
-Shows a film strip of the images the last search found, in folder order, down the left side of
-the tab, with what the search asked for beside it.
+The summary of the last search is at the top: what it asked for, how many images it found, and
+anything it could not apply yet. Below it, the images it found, in folder order.
 
-- **The strip sizes itself.** It runs the full height of the tab, and the thumbnails share that
-  height, so a few images show large and many show smaller. Once they would get too small to
-  recognise, they stop shrinking and a scroll bar appears beside the strip instead. Making the
-  window taller, or maximising it, enlarges them and fits more in before it scrolls.
+- **Every image is as wide as the panel**, one under the other, with its file name underneath.
+  Scroll down to go through them. Each image is fitted to a 4:3 frame, never taller than the
+  panel, so a whole picture is always in view; portrait pictures sit in the middle of theirs.
+  Widening the window widens the images.
+- **Pictures load as you scroll.** A file icon shows briefly until a picture has been read.
+  Pictures far from where you are scrolled are let go again, so a long list of results never
+  uses too much memory.
 - **Hover** over an image to see its full path.
 - **Double-click** an image, or select it and press Enter, to open it in the program Windows
   uses for that kind of file. Set that program in Windows Settings > Apps > Default apps.

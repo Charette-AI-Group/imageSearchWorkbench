@@ -1,10 +1,13 @@
-"""The Search Results tab: a film strip of what was found, beside what was asked for.
+"""The Search Results tab: what was asked for, and a film strip of what was found.
 
-The strip is a column down the left of the tab, as tall as the tab, so a long
-list of results has the most room the window can give it.
+A vertical strip (the default) has the summary on top and takes the whole
+width of the tab below it, so each image is as wide as the panel. A
+horizontal strip has the summary on its left. The direction is
+appConfig.filmStripOrientation.
 
 The search and the thumbnails each run on their own thread (services/
-searchWorkers.py). A new search stops the previous one; results from a worker
+searchWorkers.py). Thumbnails are read when the strip asks for them, which is
+when they are on screen or about to be. A new search stops the previous one; results from a worker
 that is no longer current are dropped, so a slow old search can never paint
 over a newer one. Double-clicking an image opens it in the system's default
 viewer.
@@ -17,7 +20,7 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt, QUrl
 from PySide6.QtGui import QDesktopServices, QImage
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QBoxLayout, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from imagesSearchTool import appConfig
 from imagesSearchTool.models.searchOutcome import SearchOutcome
@@ -26,7 +29,7 @@ from imagesSearchTool.services import searchParametersService
 from imagesSearchTool.services.searchWorkers import (
     SearchWorker,
     StoppableWorker,
-    ThumbnailWorker,
+    ThumbnailLoader,
 )
 from imagesSearchTool.ui.widgets.filmStrip import FilmStrip
 from imagesSearchTool.ui.widgets.reportingView import ReportingView
@@ -41,7 +44,7 @@ class SearchResultsView(ReportingView):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.searchWorker: SearchWorker | None = None
-        self.thumbnailWorker: ThumbnailWorker | None = None
+        self.thumbnailLoader: ThumbnailLoader | None = None
         # Stopped workers are kept referenced until their threads have ended.
         self.retiredWorkers: list[StoppableWorker] = []
         self.criteriaLines: list[str] = []
@@ -50,18 +53,36 @@ class SearchResultsView(ReportingView):
         self.summaryLabel.setObjectName("summaryLabel")
         self.summaryLabel.setWordWrap(True)
         self.summaryLabel.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
-        self.filmStrip = FilmStrip(appConfig.filmStripMinThumbnail, appConfig.thumbnailLoadSize)
+        orientation = (Qt.Orientation.Horizontal
+                       if appConfig.filmStripOrientation == "horizontal"
+                       else Qt.Orientation.Vertical)
+        self.filmStrip = FilmStrip(
+            appConfig.filmStripMinThumbnail, appConfig.thumbnailLoadSize, orientation,
+            appConfig.thumbnailMemoryMegabytes * 1024 * 1024 // 4,
+        )
         self.filmStrip.setObjectName("filmStrip")
         self.filmStrip.imageActivated.connect(self.openImage)
+        self.filmStrip.thumbnailsWanted.connect(self.onThumbnailsWanted)
         self.filmStrip.hide()
+        self.setLayout(self.buildLayout())
 
-        summaryColumn = QVBoxLayout()
-        summaryColumn.addWidget(self.summaryLabel)
-        summaryColumn.addStretch()
-
-        layout = QHBoxLayout(self)
-        layout.addWidget(self.filmStrip)
-        layout.addLayout(summaryColumn, 1)
+    def buildLayout(self) -> QBoxLayout:
+        if self.filmStrip.isVertical():
+            # Summary on top, strip below as wide as the tab.
+            layout: QBoxLayout = QVBoxLayout()
+            layout.addWidget(self.summaryLabel)
+            layout.addWidget(self.filmStrip, 1)
+            layout.addStretch(0)
+            return layout
+        # Summary on the left, the row beside it, both at the top of the tab.
+        self.summaryLabel.setMaximumWidth(appConfig.resultsSummaryWidth)
+        row = QHBoxLayout()
+        row.addWidget(self.summaryLabel)
+        row.addWidget(self.filmStrip, 1, Qt.AlignmentFlag.AlignTop)
+        layout = QVBoxLayout()
+        layout.addLayout(row)
+        layout.addStretch(1)
+        return layout
 
     # ------------------------------------------------------------ search --
 
@@ -88,35 +109,39 @@ class SearchResultsView(ReportingView):
         self.setSummary(self.outcomeHtml(outcome))
         self.reportStatus(self.outcomeStatus(outcome))
         if outcome.images:
-            worker = ThumbnailWorker(outcome.images, appConfig.thumbnailLoadSize, parent=self)
-            worker.thumbnailReady.connect(self.onThumbnailReady)
-            worker.finished.connect(self.onWorkerFinished)
-            self.thumbnailWorker = worker
-            worker.start()
+            loader = ThumbnailLoader(outcome.images, parent=self)
+            loader.thumbnailReady.connect(self.onThumbnailReady)
+            loader.finished.connect(self.onWorkerFinished)
+            self.thumbnailLoader = loader
+            loader.start()
+            self.filmStrip.requestVisibleThumbnails()
 
-    def onThumbnailReady(self, index: int, image: QImage) -> None:
-        if self.sender() is self.thumbnailWorker:
-            self.filmStrip.setThumbnail(index, image)
+    def onThumbnailsWanted(self, rows: list[int], width: int, height: int) -> None:
+        if self.thumbnailLoader is not None:
+            self.thumbnailLoader.want(rows, width, height)
+
+    def onThumbnailReady(self, index: int, width: int, height: int, image: QImage) -> None:
+        if self.sender() is self.thumbnailLoader:
+            self.filmStrip.setThumbnail(index, width, height, image)
 
     def onWorkerFinished(self) -> None:
         worker = self.sender()
-        if worker is self.thumbnailWorker:
-            self.thumbnailWorker = None
         if worker in self.retiredWorkers:
             self.retiredWorkers.remove(worker)
         if worker is not self.searchWorker and worker is not None:
             worker.deleteLater()
 
-    def isBusy(self) -> bool:
-        return self.searchWorker is not None or self.thumbnailWorker is not None
+    def isSearching(self) -> bool:
+        """True while the folders are being searched (thumbnails load on as needed after)."""
+        return self.searchWorker is not None
 
     def stopWorkers(self) -> None:
-        for worker in (self.searchWorker, self.thumbnailWorker):
+        for worker in (self.searchWorker, self.thumbnailLoader):
             if worker is not None:
                 worker.requestStop()
                 self.retiredWorkers.append(worker)
         self.searchWorker = None
-        self.thumbnailWorker = None
+        self.thumbnailLoader = None
 
     def shutDown(self, waitMilliseconds: int) -> None:
         """Called as the app closes: threads must end before the interpreter does."""

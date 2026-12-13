@@ -57,9 +57,13 @@ in the palette's highlight colour, and opens into its page.
   remembers them for the next launch, and hands them to the results tab.
 - **Search Results** (`ui/searchResults/searchResultsView.py`): runs the search on a
   thread (`services/searchWorkers.py`, `services/imageSearchService.py`) and shows the
-  matches in a self-sizing vertical film strip (`ui/widgets/filmStrip.py`,
-  which also runs horizontally if given `Qt.Orientation.Horizontal`), with thumbnails read
-  on a second thread. Double-clicking opens an image in the system's default viewer.
+  matches in a film strip (`ui/widgets/filmStrip.py`). `appConfig.filmStripOrientation`
+  picks the direction: `"vertical"` (default) puts the summary on top and every image at
+  the panel's full width, scrolling down; `"horizontal"` puts the summary on the left of a
+  row of count-sized thumbnails. Either way the strip asks for the pictures it is showing
+  (`thumbnailsWanted`) and `ThumbnailLoader` reads them on its own thread; pictures far off
+  screen are released, within `thumbnailMemoryMegabytes`. Double-clicking opens an image in
+  the system's default viewer.
 
 `imageSearchService` applies the folders, file types, File Name Contains and the
 file-modified date today. Criteria it cannot apply yet are listed in

@@ -1,10 +1,10 @@
-"""Tests for the search and thumbnail threads."""
+"""Tests for the search thread and the on-demand thumbnail loader."""
 
 from __future__ import annotations
 
 from searchFixtures import makeImages, withFolder
 
-from imagesSearchTool.services.searchWorkers import SearchWorker, ThumbnailWorker, loadThumbnail
+from imagesSearchTool.services.searchWorkers import SearchWorker, ThumbnailLoader, loadThumbnail
 
 
 def testAThumbnailFitsTheSizeAndKeepsItsShape(tmp_path) -> None:
@@ -13,6 +13,15 @@ def testAThumbnailFitsTheSizeAndKeepsItsShape(tmp_path) -> None:
     image = loadThumbnail(path, 100)
 
     assert (image.width(), image.height()) == (100, 50)
+
+
+def testAThumbnailFitsAWideFrameByItsTighterSide(tmp_path) -> None:
+    """A full-width feed frame is wider than tall; a portrait picture fits its height."""
+    (path,) = makeImages(tmp_path, "tall.png", size=(300, 600))
+
+    image = loadThumbnail(path, 400, 300)
+
+    assert (image.width(), image.height()) == (150, 300)
 
 
 def testASmallImageIsNotBlownUp(tmp_path) -> None:
@@ -37,24 +46,54 @@ def testTheSearchWorkerReportsTheOutcome(qtbot, tmp_path) -> None:
     assert result.args[0].images == images
 
 
-def testTheThumbnailWorkerReportsEachImageByIndex(qtbot, tmp_path) -> None:
-    images = makeImages(tmp_path, "a.png", "b.png")
-    worker = ThumbnailWorker(images, 64)
-    seen: list[int] = []
-    worker.thumbnailReady.connect(lambda index, image: seen.append(index))
+def startLoader(qtbot, images) -> tuple[ThumbnailLoader, list[tuple]]:
+    loader = ThumbnailLoader(images)
+    seen: list[tuple] = []
+    loader.thumbnailReady.connect(
+        lambda index, width, height, image: seen.append((index, width, height, image.width()))
+    )
+    loader.start()
+    return loader, seen
 
-    with qtbot.waitSignal(worker.finished, timeout=5000):
-        worker.start()
-    qtbot.waitUntil(lambda: seen == [0, 1], timeout=5000)
+
+def stopLoader(qtbot, loader: ThumbnailLoader) -> None:
+    with qtbot.waitSignal(loader.finished, timeout=5000):
+        loader.requestStop()
 
 
-def testAStoppedThumbnailWorkerReportsNothing(qtbot, tmp_path) -> None:
-    worker = ThumbnailWorker(makeImages(tmp_path, "a.png"), 64)
-    seen: list[int] = []
-    worker.thumbnailReady.connect(lambda index, image: seen.append(index))
-    worker.requestStop()
+def testTheLoaderReadsOnlyWhatIsAskedAtTheSizeAsked(qtbot, tmp_path) -> None:
+    images = makeImages(tmp_path, "a.png", "b.png", "c.png", size=(200, 150))
+    loader, seen = startLoader(qtbot, images)
 
-    with qtbot.waitSignal(worker.finished, timeout=5000):
-        worker.start()
-    qtbot.wait(20)
-    assert seen == []
+    loader.want([2, 0], 100, 75)
+
+    qtbot.waitUntil(lambda: len(seen) == 2, timeout=5000)
+    assert seen == [(2, 100, 75, 100), (0, 100, 75, 100)]  # in the order asked
+    stopLoader(qtbot, loader)
+
+
+def testALaterRequestReplacesWhatWasStillWaiting(qtbot, tmp_path) -> None:
+    """Scrolling quickly must not queue up the pictures scrolled past."""
+    images = makeImages(tmp_path, "a.png", "b.png", "c.png")
+    loader = ThumbnailLoader(images)  # not started, so nothing is taken yet
+
+    loader.want([0, 1], 50, 50)
+    loader.want([2], 50, 50)
+
+    assert loader.pending == [(2, 50, 50)]
+
+
+def testRowsOutsideTheListAreIgnored(qtbot, tmp_path) -> None:
+    loader = ThumbnailLoader(makeImages(tmp_path, "a.png"))
+    loader.want([-1, 0, 7], 50, 50)
+    assert loader.pending == [(0, 50, 50)]
+
+
+def testTheLoaderWaitsForWorkAndStopsWhenAsked(qtbot, tmp_path) -> None:
+    loader, seen = startLoader(qtbot, makeImages(tmp_path, "a.png"))
+    qtbot.wait(50)
+    assert loader.isRunning() and seen == []  # idle, waiting
+
+    stopLoader(qtbot, loader)
+
+    assert loader.isFinished()

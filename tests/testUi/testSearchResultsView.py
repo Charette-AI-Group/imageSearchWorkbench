@@ -4,33 +4,53 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 from PySide6.QtCore import Qt
 from searchFixtures import makeImages, withFolder
 
+from imagesSearchTool import appConfig
 from imagesSearchTool.ui.searchResults.searchResultsView import SearchResultsView
 
 
-def makeView(qtbot) -> SearchResultsView:
+@pytest.fixture
+def views():
+    """Every view a test makes, shut down afterwards as the window does on close.
+
+    The thumbnail loader waits for work until stopped; a running thread that
+    is destroyed takes the process down with it.
+    """
+    made: list[SearchResultsView] = []
+    yield made
+    for view in made:
+        view.shutDown(5000)
+
+
+def makeView(qtbot, views) -> SearchResultsView:
     view = SearchResultsView()
     qtbot.addWidget(view)
+    views.append(view)
     view.resize(900, 600)
     view.show()
     return view
 
 
 def waitForSearch(qtbot, view: SearchResultsView) -> None:
-    qtbot.waitUntil(lambda: not view.isBusy(), timeout=5000)
+    qtbot.waitUntil(lambda: not view.isSearching(), timeout=5000)
 
 
-def testTheStripIsHiddenUntilImagesAreFound(qtbot) -> None:
-    view = makeView(qtbot)
+def pictureShown(view: SearchResultsView, row: int) -> bool:
+    return view.filmStrip.item(row).icon().cacheKey() != view.filmStrip.placeholder.cacheKey()
+
+
+def testTheStripIsHiddenUntilImagesAreFound(qtbot, views) -> None:
+    view = makeView(qtbot, views)
     assert not view.filmStrip.isVisible()
     assert "No search has been run yet" in view.summaryLabel.text()
 
 
-def testFoundImagesFillTheStripWithTheirThumbnails(qtbot, tmp_path) -> None:
+def testFoundImagesFillTheStripWithTheirThumbnails(qtbot, views, tmp_path) -> None:
     images = makeImages(tmp_path, "a.png", "b.png", "c.png")
-    view = makeView(qtbot)
+    view = makeView(qtbot, views)
 
     view.showSearch(withFolder(tmp_path))
     waitForSearch(qtbot, view)
@@ -39,11 +59,11 @@ def testFoundImagesFillTheStripWithTheirThumbnails(qtbot, tmp_path) -> None:
     assert view.filmStrip.images() == images
     assert "Found 3 images." in view.summaryLabel.text()
     assert "Double-click" in view.summaryLabel.text()
-    assert view.filmStrip.item(0).icon().cacheKey() != view.filmStrip.placeholder.cacheKey()
+    qtbot.waitUntil(lambda: pictureShown(view, 0), timeout=5000)  # read on demand
 
 
-def testNothingFoundSaysSoAndHidesTheStrip(qtbot, tmp_path) -> None:
-    view = makeView(qtbot)
+def testNothingFoundSaysSoAndHidesTheStrip(qtbot, views, tmp_path) -> None:
+    view = makeView(qtbot, views)
     with qtbot.waitSignal(view.statusMessage, timeout=5000,
                           check_params_cb=lambda message: message != "Searching..."):
         view.showSearch(withFolder(tmp_path))
@@ -51,11 +71,11 @@ def testNothingFoundSaysSoAndHidesTheStrip(qtbot, tmp_path) -> None:
     assert "No images matched" in view.summaryLabel.text()
 
 
-def testCriteriaNotAppliedYetAreSaid(qtbot, tmp_path) -> None:
+def testCriteriaNotAppliedYetAreSaid(qtbot, views, tmp_path) -> None:
     makeImages(tmp_path, "a.png")
     parameters = withFolder(tmp_path)
     parameters.similarity.enabled = True
-    view = makeView(qtbot)
+    view = makeView(qtbot, views)
 
     view.showSearch(parameters)
     waitForSearch(qtbot, view)
@@ -64,10 +84,10 @@ def testCriteriaNotAppliedYetAreSaid(qtbot, tmp_path) -> None:
     assert "Similar or Duplicate Images" in view.summaryLabel.text()
 
 
-def testANewSearchReplacesTheOldOne(qtbot, tmp_path) -> None:
+def testANewSearchReplacesTheOldOne(qtbot, views, tmp_path) -> None:
     first = makeImages(tmp_path / "first", "a.png", "b.png")
     second = makeImages(tmp_path / "second", "c.png")
-    view = makeView(qtbot)
+    view = makeView(qtbot, views)
 
     view.showSearch(withFolder(first[0].parent))
     view.showSearch(withFolder(second[0].parent))
@@ -77,14 +97,14 @@ def testANewSearchReplacesTheOldOne(qtbot, tmp_path) -> None:
     assert view.filmStrip.images() == second
 
 
-def testDoubleClickOpensTheImageInTheDefaultViewer(qtbot, tmp_path, monkeypatch) -> None:
+def testDoubleClickOpensTheImageInTheDefaultViewer(qtbot, views, tmp_path, monkeypatch) -> None:
     (image,) = makeImages(tmp_path, "a.png")
     opened: list[str] = []
     monkeypatch.setattr(
         "imagesSearchTool.ui.searchResults.searchResultsView.QDesktopServices.openUrl",
         lambda url: opened.append(url.toLocalFile()) or True,
     )
-    view = makeView(qtbot)
+    view = makeView(qtbot, views)
     view.showSearch(withFolder(tmp_path))
     waitForSearch(qtbot, view)
 
@@ -98,32 +118,55 @@ def testDoubleClickOpensTheImageInTheDefaultViewer(qtbot, tmp_path, monkeypatch)
     assert [Path(path) for path in opened] == [image]
 
 
-def testAnImageGoneSinceTheSearchIsAFailureWithAReason(qtbot, tmp_path) -> None:
-    view = makeView(qtbot)
+def testAnImageGoneSinceTheSearchIsAFailureWithAReason(qtbot, views, tmp_path) -> None:
+    view = makeView(qtbot, views)
     with qtbot.waitSignal(view.errorMessage) as failure:
         view.openImage(tmp_path / "deleted.jpg")
     assert failure.args[0] == "Open Image"
     assert "no longer there" in failure.args[1]
 
 
-def testNoViewerIsAFailureWithAReason(qtbot, tmp_path, monkeypatch) -> None:
+def testNoViewerIsAFailureWithAReason(qtbot, views, tmp_path, monkeypatch) -> None:
     (image,) = makeImages(tmp_path, "a.png")
     monkeypatch.setattr(
         "imagesSearchTool.ui.searchResults.searchResultsView.QDesktopServices.openUrl",
         lambda url: False,
     )
-    view = makeView(qtbot)
+    view = makeView(qtbot, views)
     with qtbot.waitSignal(view.errorMessage) as failure:
         view.openImage(image)
     assert "Default apps" in failure.args[1]
 
 
-def testShuttingDownEndsTheThreads(qtbot, tmp_path) -> None:
+def testShuttingDownEndsTheThreads(qtbot, views, tmp_path) -> None:
     makeImages(tmp_path, "a.png", "b.png")
-    view = makeView(qtbot)
+    view = makeView(qtbot, views)
     view.showSearch(withFolder(tmp_path))
 
     view.shutDown(5000)
 
-    assert not view.isBusy()
+    assert not view.isSearching()
     assert all(worker.isFinished() for worker in view.retiredWorkers)
+
+
+def testTheSummaryIsAboveAVerticalStripThatTakesTheFullWidth(qtbot, views, tmp_path) -> None:
+    makeImages(tmp_path, "a.png")
+    view = makeView(qtbot, views)
+    view.showSearch(withFolder(tmp_path))
+    waitForSearch(qtbot, view)
+
+    summary, strip = view.summaryLabel.geometry(), view.filmStrip.geometry()
+    assert summary.bottom() < strip.top()
+    margins = view.layout().contentsMargins()
+    assert strip.width() == view.width() - margins.left() - margins.right()
+
+
+def testTheSummaryIsLeftOfAHorizontalStrip(qtbot, views, tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(appConfig, "filmStripOrientation", "horizontal")
+    makeImages(tmp_path, "a.png")
+    view = makeView(qtbot, views)
+    view.showSearch(withFolder(tmp_path))
+    waitForSearch(qtbot, view)
+
+    assert not view.filmStrip.isVertical()
+    assert view.summaryLabel.geometry().right() < view.filmStrip.geometry().left()

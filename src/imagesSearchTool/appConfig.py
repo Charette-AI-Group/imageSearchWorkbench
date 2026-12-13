@@ -52,11 +52,18 @@ defaultWindowHeight = 760
 # vanished network share can stall that check; closing must not hang on it.
 folderCheckWaitMilliseconds = 5000
 
-# Search Results film strip. Thumbnails share the strip's width, so few images
-# show large; they never shrink below the minimum - past that the strip scrolls.
+# Search Results film strip. "vertical": the summary on top and every image as
+# wide as the tab, scrolling down through them. "horizontal": the summary on the
+# left and a row of thumbnails that share its width, scrolling once they reach
+# the minimum size.
+filmStripOrientation = "vertical"
 maxShownResults = 1000  # images listed at most; the summary says how many matched
-thumbnailLoadSize = 192  # px, the size thumbnails are read at (and the largest shown)
+thumbnailLoadSize = 192  # px, the largest square thumbnail in a horizontal row
 filmStripMinThumbnail = 80  # px
+# Pictures are read as they come on screen and let go when scrolled far away;
+# this caps the memory the decoded ones may take at once.
+thumbnailMemoryMegabytes = 256
+resultsSummaryWidth = 320  # px, the summary's column beside a horizontal row
 
 # Search by text description: the models offered, first is the default. None is
 # wired up yet - they name what the Search Parameters tab lets you pick while
