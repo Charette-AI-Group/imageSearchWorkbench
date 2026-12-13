@@ -70,7 +70,10 @@ in the palette's highlight colour, and opens into its page.
   the panel's full width, scrolling down; `"horizontal"` puts the summary on the left of a
   row of count-sized thumbnails. Either way the strip asks for the pictures it is showing
   (`thumbnailsWanted`) and `ThumbnailLoader` reads them on its own thread; pictures far off
-  screen are released, within `thumbnailMemoryMegabytes`. The scroll bar's arrow and page
+  screen are released, within `thumbnailMemoryMegabytes`. The search lists up to
+  `maxListedResults` paths; the strip shows `imagesPerPage` of them at a time, with a
+  `PageBar` (`ui/widgets/pageBar.py`) under it whose buttons come from
+  `services/resultPagesService.py`. Each page gets its own `ThumbnailLoader`. The scroll bar's arrow and page
   steps are snapped to the start of an image (`FilmStrip.onScrollAction`, `snappedStep`);
   the wheel and slider drags stay per-pixel. Double-clicking opens an image in the
   system's default viewer. Names can be edited (click the selected image's name, or F2):

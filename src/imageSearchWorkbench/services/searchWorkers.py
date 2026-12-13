@@ -101,6 +101,12 @@ class ThumbnailLoader(StoppableWorker):
                             if 0 <= index < len(self.images)]
             self.condition.notify()
 
+    def replaceImage(self, index: int, path: Path) -> None:
+        """The image at `index` was renamed: read it from `path` from now on."""
+        with self.condition:
+            if 0 <= index < len(self.images):
+                self.images[index] = path
+
     def requestStop(self) -> None:
         with self.condition:
             super().requestStop()
@@ -115,6 +121,6 @@ class ThumbnailLoader(StoppableWorker):
     def run(self) -> None:
         while (request := self.nextRequest()) is not None:
             index, width, height = request
-            self.thumbnailReady.emit(
-                index, width, height, loadThumbnail(self.images[index], width, height)
-            )
+            with self.condition:
+                path = self.images[index]
+            self.thumbnailReady.emit(index, width, height, loadThumbnail(path, width, height))

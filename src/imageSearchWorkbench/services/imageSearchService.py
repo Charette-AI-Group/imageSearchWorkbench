@@ -102,7 +102,7 @@ def findImages(
     limit: int | None = None,
 ) -> SearchOutcome:
     """The matching images, each once, in folder order; at most `limit` kept."""
-    limit = appConfig.maxShownResults if limit is None else limit
+    limit = appConfig.maxListedResults if limit is None else limit
     outcome = SearchOutcome(notApplied=notAppliedYet(parameters))
     seen: set[str] = set()
     for folder in parameters.folder.folders:

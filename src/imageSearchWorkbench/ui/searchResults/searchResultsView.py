@@ -12,6 +12,12 @@ that is no longer current are dropped, so a slow old search can never paint
 over a newer one. Double-clicking an image opens it in the system's default
 viewer.
 
+Every image found is kept (paths only, up to appConfig.maxListedResults), but
+the strip shows one page of appConfig.imagesPerPage at a time, so it stays
+quick however many matched. A PageBar under it goes from page to page, as the
+numbers under a web search's results do; each page gets its own thumbnail
+loader.
+
 A name edited in the strip is renamed here, on a background task, since a
 slow drive should not freeze the window. A rename that fails is a failure,
 so it goes to a dialog with the reason; a name given up on is only noted.
@@ -32,12 +38,19 @@ from imageSearchWorkbench.models.searchParameters import SearchParameters
 from imageSearchWorkbench.services import searchParametersService
 from imageSearchWorkbench.services.backgroundTask import TaskRunner
 from imageSearchWorkbench.services.renameService import describeRenameError, renameFile
+from imageSearchWorkbench.services.resultPagesService import (
+    clampPage,
+    describePage,
+    pageCount,
+    pageSlice,
+)
 from imageSearchWorkbench.services.searchWorkers import (
     SearchWorker,
     StoppableWorker,
     ThumbnailLoader,
 )
 from imageSearchWorkbench.ui.widgets.filmStrip import FilmStrip
+from imageSearchWorkbench.ui.widgets.pageBar import PageBar
 from imageSearchWorkbench.ui.widgets.reportingView import ReportingView
 
 noSearchYet = "No search has been run yet. Set up a search on the Search Parameters tab."
@@ -56,6 +69,8 @@ class SearchResultsView(ReportingView):
         self.retiredWorkers: list[StoppableWorker] = []
         self.criteriaLines: list[str] = []
         self.renames = TaskRunner(self)
+        self.found: list[Path] = []  # every image the search listed, in order
+        self.page = 1
 
         self.summaryLabel = QLabel(noSearchYet)
         self.summaryLabel.setObjectName("summaryLabel")
@@ -74,6 +89,10 @@ class SearchResultsView(ReportingView):
         self.filmStrip.renameRequested.connect(self.renameImage)
         self.filmStrip.renameAbandoned.connect(self.onRenameAbandoned)
         self.filmStrip.hide()
+        self.pageBar = PageBar()
+        self.pageBar.setObjectName("pageBar")
+        self.pageBar.pageChosen.connect(self.onPageChosen)
+        self.pageBar.hide()
         self.setLayout(self.buildLayout())
 
     def buildLayout(self) -> QBoxLayout:
@@ -82,13 +101,18 @@ class SearchResultsView(ReportingView):
             layout: QBoxLayout = QVBoxLayout()
             layout.addWidget(self.summaryLabel)
             layout.addWidget(self.filmStrip, 1)
+            layout.addWidget(self.pageBar)
             layout.addStretch(0)
             return layout
         # Summary on the left, the row beside it, both at the top of the tab.
         self.summaryLabel.setMaximumWidth(appConfig.resultsSummaryWidth)
+        column = QVBoxLayout()
+        column.addWidget(self.filmStrip)
+        column.addWidget(self.pageBar)
+        column.addStretch(1)
         row = QHBoxLayout()
         row.addWidget(self.summaryLabel)
-        row.addWidget(self.filmStrip, 1, Qt.AlignmentFlag.AlignTop)
+        row.addLayout(column, 1)
         layout = QVBoxLayout()
         layout.addLayout(row)
         layout.addStretch(1)
@@ -100,8 +124,8 @@ class SearchResultsView(ReportingView):
         """Start a search for `parameters`, stopping any search still running."""
         self.stopWorkers()
         self.criteriaLines = searchParametersService.describe(parameters)
-        self.filmStrip.setImages([])
-        self.filmStrip.hide()
+        self.found = []
+        self.showPage(1)
         self.setSummary("<i>Searching...</i>")
         self.reportStatus("Searching...")
         worker = SearchWorker(parameters, parent=self)
@@ -114,17 +138,43 @@ class SearchResultsView(ReportingView):
         if self.sender() is not self.searchWorker or outcome.stopped:
             return  # an older search, superseded by a newer one
         self.searchWorker = None
-        self.filmStrip.setImages(outcome.images)
-        self.filmStrip.setVisible(bool(outcome.images))
+        self.found = list(outcome.images)
         self.setSummary(self.outcomeHtml(outcome))
         self.reportStatus(self.outcomeStatus(outcome))
-        if outcome.images:
-            loader = ThumbnailLoader(outcome.images, parent=self)
+        self.showPage(1)
+
+    # ------------------------------------------------------------- pages --
+
+    def pageCount(self) -> int:
+        return pageCount(len(self.found), appConfig.imagesPerPage)
+
+    def showPage(self, page: int) -> None:
+        """Show page `page` of the images found in the strip, with its buttons under it."""
+        perPage = appConfig.imagesPerPage
+        count = self.pageCount()
+        self.page = clampPage(page, count) if count else 1
+        images = self.found[pageSlice(self.page, perPage)] if count else []
+        self.stopThumbnails()  # its rows were the last page's
+        self.filmStrip.setImages(images)
+        self.filmStrip.scrollToTop()
+        self.filmStrip.setVisible(bool(images))
+        if count > 1:
+            total = len(self.found)
+            self.pageBar.setPages(self.page, count, describePage(self.page, perPage, total),
+                                  widestText=f"Images {total:,}\u2013{total:,} of {total:,}")
+        self.pageBar.setVisible(count > 1)
+        if images:
+            loader = ThumbnailLoader(images, parent=self)
             loader.thumbnailReady.connect(self.onThumbnailReady)
             loader.finished.connect(self.onWorkerFinished)
             self.thumbnailLoader = loader
             loader.start()
             self.filmStrip.requestVisibleThumbnails()
+
+    def onPageChosen(self, page: int) -> None:
+        self.showPage(page)
+        held = describePage(self.page, appConfig.imagesPerPage, len(self.found))
+        self.reportStatus(f"Page {self.page:,} of {self.pageCount():,}: {held}.")
 
     def onThumbnailsWanted(self, rows: list[int], width: int, height: int) -> None:
         if self.thumbnailLoader is not None:
@@ -146,11 +196,16 @@ class SearchResultsView(ReportingView):
         return self.searchWorker is not None
 
     def stopWorkers(self) -> None:
-        for worker in (self.searchWorker, self.thumbnailLoader):
-            if worker is not None:
-                worker.requestStop()
-                self.retiredWorkers.append(worker)
+        if self.searchWorker is not None:
+            self.searchWorker.requestStop()
+            self.retiredWorkers.append(self.searchWorker)
         self.searchWorker = None
+        self.stopThumbnails()
+
+    def stopThumbnails(self) -> None:
+        if self.thumbnailLoader is not None:
+            self.thumbnailLoader.requestStop()
+            self.retiredWorkers.append(self.thumbnailLoader)
         self.thumbnailLoader = None
 
     def shutDown(self, waitMilliseconds: int) -> None:
@@ -183,10 +238,14 @@ class SearchResultsView(ReportingView):
     def outcomeStatus(outcome: SearchOutcome) -> str:
         if not outcome.matchedCount:
             return "No images matched the search."
-        found = (f"Found {outcome.matchedCount} image"
+        found = (f"Found {outcome.matchedCount:,} image"
                  f"{'' if outcome.matchedCount == 1 else 's'}.")
+        listed, perPage = len(outcome.images), appConfig.imagesPerPage
+        inPages = f"in pages of {perPage:,}" if pageCount(listed, perPage) > 1 else ""
         if outcome.truncated:
-            found += f" Showing the first {len(outcome.images)}."
+            found += f" Only the first {listed:,} are listed{', ' + inPages if inPages else ''}."
+        elif inPages:
+            found += f" Shown {inPages}."
         return found
 
     # -------------------------------------------------------------- open --
@@ -213,14 +272,20 @@ class SearchResultsView(ReportingView):
         path = self.filmStrip.imagePath(row)
         if path is None:
             return
+        index = pageSlice(self.page, appConfig.imagesPerPage).start + row  # in all found
         self.reportStatus(f"Renaming {path.name}...")
         self.renames.run(lambda: renameFile(path, newStem),
-                         lambda renamed: self.onRenamed(row, path, renamed),
+                         lambda renamed: self.onRenamed(index, row, path, renamed),
                          lambda error: self.onRenameFailed(path, newStem, error))
 
-    def onRenamed(self, row: int, old: Path, new: Path) -> None:
-        if self.filmStrip.imagePath(row) == old:  # still the same results
+    def onRenamed(self, index: int, row: int, old: Path, new: Path) -> None:
+        """Keep the new name everywhere the old one is held: a page shown again shows it."""
+        if index < len(self.found) and self.found[index] == old:
+            self.found[index] = new
+        if self.filmStrip.imagePath(row) == old:  # still the same page of the same results
             self.filmStrip.setImagePath(row, new)
+            if self.thumbnailLoader is not None:  # its picture may be read again later
+                self.thumbnailLoader.replaceImage(row, new)
         if new != old:
             self.reportStatus(f"Renamed {old.name} to {new.name}.")
 

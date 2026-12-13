@@ -60,7 +60,10 @@ folderCheckWaitMilliseconds = 5000
 # left and a row of thumbnails that share its width, scrolling once they reach
 # the minimum size.
 filmStripOrientation = "vertical"
-maxShownResults = 1000  # images listed at most; the summary says how many matched
+imagesPerPage = 500  # images in the film strip at once; page buttons under it reach the rest
+# Images listed at most, in pages; the summary says how many matched. Only their
+# paths are kept, but a search of a whole drive must not take all the memory.
+maxListedResults = 100_000
 thumbnailLoadSize = 192  # px, the largest square thumbnail in a horizontal row
 filmStripMinThumbnail = 80  # px
 # Pictures are read as they come on screen and let go when scrolled far away;

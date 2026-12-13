@@ -8,7 +8,7 @@ from pathlib import Path
 
 @dataclass
 class SearchOutcome:
-    # The images to show, in display order; at most appConfig.maxShownResults.
+    # The images to show, in display order; at most appConfig.maxListedResults.
     images: list[Path] = field(default_factory=list)
     # How many matched in all, which is more than len(images) when the list was cut.
     matchedCount: int = 0

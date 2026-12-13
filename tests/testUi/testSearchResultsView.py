@@ -9,6 +9,7 @@ from PySide6.QtCore import Qt
 from searchFixtures import makeImages, withFolder
 
 from imageSearchWorkbench import appConfig
+from imageSearchWorkbench.models.searchOutcome import SearchOutcome
 from imageSearchWorkbench.ui.searchResults.searchResultsView import SearchResultsView
 
 
@@ -214,3 +215,114 @@ def testANameGivenUpOnIsOnlyNoted(qtbot, views) -> None:
     with qtbot.waitSignal(view.statusMessage) as status:
         view.filmStrip.renameAbandoned.emit("Beach.jpg already exists in this folder.")
     assert status.args == ["Not renamed: Beach.jpg already exists in this folder."]
+
+
+# ------------------------------------------------------------- pages --
+
+
+@pytest.fixture
+def pagesOfThree(monkeypatch):
+    monkeypatch.setattr(appConfig, "imagesPerPage", 3)
+
+
+def pagedSearch(qtbot, views, tmp_path) -> tuple[SearchResultsView, list[Path]]:
+    images = makeImages(tmp_path, *(f"{letter}.png" for letter in "abcdefg"))
+    view = makeView(qtbot, views)
+    view.showSearch(withFolder(tmp_path))
+    waitForSearch(qtbot, view)
+    return view, images
+
+
+def choosePage(qtbot, view: SearchResultsView, page: int) -> None:
+    qtbot.mouseClick(view.pageBar.pageButton(page), Qt.MouseButton.LeftButton)
+
+
+def testMoreThanAPageIsShownAPageAtATime(qtbot, views, tmp_path, pagesOfThree) -> None:
+    view, images = pagedSearch(qtbot, views, tmp_path)
+
+    assert view.filmStrip.images() == images[:3]
+    assert view.pageBar.isVisible()
+    assert view.pageBar.pageButton(1).isChecked() and view.pageBar.pageButton(3) is not None
+    assert view.pageBar.rangeLabel.text() == "Images 1\u20133 of 7"
+    assert "Found 7 images. Shown in pages of 3." in view.summaryLabel.text()
+
+
+def testAPageButtonShowsThatPageWithItsPictures(qtbot, views, tmp_path, pagesOfThree) -> None:
+    view, images = pagedSearch(qtbot, views, tmp_path)
+
+    with qtbot.waitSignal(view.statusMessage) as status:
+        choosePage(qtbot, view, 3)
+
+    assert view.filmStrip.images() == images[6:]
+    assert status.args == ["Page 3 of 3: Image 7 of 7."]
+    assert not view.pageBar.nextButton.isEnabled()
+    qtbot.waitUntil(lambda: pictureShown(view, 0), timeout=5000)  # read for this page
+
+
+def testNextAndPreviousStepThroughThePages(qtbot, views, tmp_path, pagesOfThree) -> None:
+    view, images = pagedSearch(qtbot, views, tmp_path)
+
+    qtbot.mouseClick(view.pageBar.nextButton, Qt.MouseButton.LeftButton)
+    assert view.filmStrip.images() == images[3:6]
+    qtbot.mouseClick(view.pageBar.previousButton, Qt.MouseButton.LeftButton)
+    assert view.filmStrip.images() == images[:3]
+
+
+def testOnePageOfResultsHasNoPageButtons(qtbot, views, tmp_path, pagesOfThree) -> None:
+    makeImages(tmp_path, "a.png", "b.png", "c.png")
+    view = makeView(qtbot, views)
+    view.showSearch(withFolder(tmp_path))
+    waitForSearch(qtbot, view)
+
+    assert view.filmStrip.isVisible() and not view.pageBar.isVisible()
+    assert "pages" not in view.summaryLabel.text()
+
+
+def testANewSearchStartsAtTheFirstPage(qtbot, views, tmp_path, pagesOfThree) -> None:
+    view, images = pagedSearch(qtbot, views, tmp_path)
+    choosePage(qtbot, view, 2)
+
+    view.showSearch(withFolder(tmp_path))
+    assert not view.pageBar.isVisible()  # nothing to page through while searching
+    waitForSearch(qtbot, view)
+
+    assert view.page == 1 and view.filmStrip.images() == images[:3]
+
+
+def testARenameOnALaterPageIsKeptWhenThePageIsShownAgain(
+        qtbot, views, tmp_path, pagesOfThree) -> None:
+    view, images = pagedSearch(qtbot, views, tmp_path)
+    choosePage(qtbot, view, 2)
+
+    with qtbot.waitSignal(view.statusMessage, check_params_cb=lambda m: m.startswith("Renamed")):
+        view.renameImage(1, "Sunset")  # e.png, the second on page 2
+
+    assert view.found[4] == tmp_path / "Sunset.png"
+    assert view.thumbnailLoader.images[1] == tmp_path / "Sunset.png"  # read from there now
+    choosePage(qtbot, view, 1)
+    choosePage(qtbot, view, 2)
+    assert view.filmStrip.item(1).text() == "Sunset.png"
+
+
+def testMoreThanCanBeListedSaysHowManyAreListed() -> None:
+    outcome = SearchOutcome(images=[Path(f"{n}.jpg") for n in range(1200)], matchedCount=150_000)
+    assert SearchResultsView.outcomeStatus(outcome) == (
+        "Found 150,000 images. Only the first 1,200 are listed, in pages of 500.")
+
+
+def testThePageButtonsStayPutFromPageToPage(qtbot, views, tmp_path, monkeypatch) -> None:
+    """The range text changes width (Images 1-3, Images 1,000-1,002); the buttons must not move."""
+    monkeypatch.setattr(appConfig, "imagesPerPage", 1)
+    makeImages(tmp_path, *(f"{number:02d}.png" for number in range(12)))
+    view = makeView(qtbot, views)
+    view.showSearch(withFolder(tmp_path))
+    waitForSearch(qtbot, view)
+    bar = view.pageBar
+
+    def firstButtonX() -> int:
+        qtbot.wait(50)  # let the layout settle
+        return bar.pageButton(1).mapTo(bar, bar.pageButton(1).rect().topLeft()).x()
+
+    onFirst = firstButtonX()
+    choosePage(qtbot, view, 12)
+    assert firstButtonX() == onFirst

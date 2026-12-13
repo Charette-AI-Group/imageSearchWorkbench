@@ -66,8 +66,14 @@ anything it could not apply yet. Below it, the images it found, in folder order.
   Windows refuses the rename (the image is open in another program, say), a message explains why.
 - **Double-click** an image, or select it and press Enter, to open it in the program Windows
   uses for that kind of file. Set that program in Windows Settings > Apps > Default apps.
-- At most 1000 images are listed. If more matched, the summary says how many and that the first
-  1000 are shown.
+- **Many results come in pages of 500**, like the results of a web search. Under the images, a
+  row of page buttons says which images the page holds (*Images 501–1,000 of 2,345*) and takes you
+  to another page: click a page number, or **‹ Previous** and **Next ›**. The page you are on is
+  the pressed button. With many pages, the first and last are always there with the pages around
+  the one you are on, and `…` stands for the pages in between. A new search starts at page 1.
+  With 500 images or fewer there are no page buttons.
+- Up to 100,000 images are listed. If more matched, the summary says how many, and that only the
+  first 100,000 are listed; narrow the search to see the rest.
 - Images the app cannot preview (HEIC, for example) show a plain file icon, and still open on
   a double-click.
 - A folder that could not be read is named in the summary, since its images may be missing.
