@@ -16,7 +16,8 @@ Every image found is kept (paths only, up to appConfig.maxListedResults), but
 the strip shows one page of appConfig.imagesPerPage at a time, so it stays
 quick however many matched. A PageBar under it goes from page to page, as the
 numbers under a web search's results do; each page gets its own thumbnail
-loader.
+loader. The status bar says which image is on screen, counted in all of them
+(image 602 of 1,298), as you scroll and from page to page.
 
 A name edited in the strip is renamed here, on a background task, since a
 slow drive should not freeze the window. A rename that fails is a failure,
@@ -29,7 +30,7 @@ import html
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QUrl
-from PySide6.QtGui import QDesktopServices, QImage
+from PySide6.QtGui import QDesktopServices, QImage, QShowEvent
 from PySide6.QtWidgets import QBoxLayout, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from imageSearchWorkbench import appConfig
@@ -41,6 +42,7 @@ from imageSearchWorkbench.services.renameService import describeRenameError, ren
 from imageSearchWorkbench.services.resultPagesService import (
     clampPage,
     describePage,
+    describeView,
     pageCount,
     pageSlice,
 )
@@ -88,6 +90,7 @@ class SearchResultsView(ReportingView):
         self.filmStrip.thumbnailsWanted.connect(self.onThumbnailsWanted)
         self.filmStrip.renameRequested.connect(self.renameImage)
         self.filmStrip.renameAbandoned.connect(self.onRenameAbandoned)
+        self.filmStrip.viewChanged.connect(self.onViewChanged)
         self.filmStrip.hide()
         self.pageBar = PageBar()
         self.pageBar.setObjectName("pageBar")
@@ -172,9 +175,20 @@ class SearchResultsView(ReportingView):
             self.filmStrip.requestVisibleThumbnails()
 
     def onPageChosen(self, page: int) -> None:
-        self.showPage(page)
-        held = describePage(self.page, appConfig.imagesPerPage, len(self.found))
-        self.reportStatus(f"Page {self.page:,} of {self.pageCount():,}: {held}.")
+        self.showPage(page)  # the strip then says what is in view, and so the status bar
+
+    def onViewChanged(self, first: int, last: int) -> None:
+        """Say which image is on screen, numbered in everything found, not in its page."""
+        if self.found and self.isVisible():
+            start = pageSlice(self.page, appConfig.imagesPerPage).start
+            self.reportStatus(describeView(start + first, start + last, len(self.found)))
+
+    def showEvent(self, event: QShowEvent) -> None:
+        """Coming back to the tab: the bar may hold another tab's news; say what is in view."""
+        super().showEvent(event)
+        viewed = self.filmStrip.rowsInView() if self.filmStrip.isVisible() else None
+        if viewed is not None:
+            self.onViewChanged(*viewed)
 
     def onThumbnailsWanted(self, rows: list[int], width: int, height: int) -> None:
         if self.thumbnailLoader is not None:

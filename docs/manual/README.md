@@ -72,6 +72,10 @@ anything it could not apply yet. Below it, the images it found, in folder order.
   the pressed button. With many pages, the first and last are always there with the pages around
   the one you are on, and `…` stands for the pages in between. A new search starts at page 1.
   With 500 images or fewer there are no page buttons.
+- **The status bar says which image you are looking at**, counted in all the images found rather
+  than in its page: *Currently viewing image 602 of 1,298*. It changes as you scroll, and when you
+  go to another page. (With the images in a row across the panel, it gives the ones on screen:
+  *Currently viewing images 601–612 of 1,298*.)
 - Up to 100,000 images are listed. If more matched, the summary says how many, and that only the
   first 100,000 are listed; narrow the search to see the rest.
 - Images the app cannot preview (HEIC, for example) show a plain file icon, and still open on

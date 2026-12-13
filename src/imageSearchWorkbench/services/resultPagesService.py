@@ -56,6 +56,16 @@ def pageNumbers(current: int, count: int) -> list[int | None]:
     return shown
 
 
+def describeView(first: int, last: int, total: int) -> str:
+    """What is on screen, counted in all the images found (from 0 here, from 1 in words).
+
+    Currently viewing image 602 of 1,298, or images 601-612 of 1,298 for a row.
+    """
+    if first == last:
+        return f"Currently viewing image {first + 1:,} of {total:,}"
+    return f"Currently viewing images {first + 1:,}–{last + 1:,} of {total:,}"
+
+
 def describePage(page: int, perPage: int, total: int) -> str:
     """The images a page shows, in words: Images 501-1,000 of 2,345."""
     first = (page - 1) * perPage + 1

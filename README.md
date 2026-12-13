@@ -73,7 +73,9 @@ in the palette's highlight colour, and opens into its page.
   screen are released, within `thumbnailMemoryMegabytes`. The search lists up to
   `maxListedResults` paths; the strip shows `imagesPerPage` of them at a time, with a
   `PageBar` (`ui/widgets/pageBar.py`) under it whose buttons come from
-  `services/resultPagesService.py`. Each page gets its own `ThumbnailLoader`. The scroll bar's arrow and page
+  `services/resultPagesService.py`. Each page gets its own `ThumbnailLoader`. The strip's
+  `viewChanged(first, last)` (`rowsInView`) puts the image in view, numbered across all
+  pages, on the status bar. The scroll bar's arrow and page
   steps are snapped to the start of an image (`FilmStrip.onScrollAction`, `snappedStep`);
   the wheel and slider drags stay per-pixel. Double-clicking opens an image in the
   system's default viewer. Names can be edited (click the selected image's name, or F2):

@@ -20,6 +20,10 @@ screen. The mouse wheel and dragging the slider still scroll smoothly.
 Double-clicking an image (or pressing Enter on it) emits `imageActivated`
 with its path; the strip does not decide what opening means.
 
+`viewChanged(first, last)` says which rows are in view whenever that changes:
+in a feed, the one image most on screen; in a row, every image at least half
+on screen.
+
 A name can be edited, as in File Explorer: click the name of the selected
 image, or press F2 (FilmStripDelegate draws the cells and hosts the editor).
 The strip does not rename files either: it emits `renameRequested`, and is
@@ -99,6 +103,31 @@ def snappedStep(value: int, step: int, cells: int, forward: bool, maximum: int) 
     return max(0, min(maximum, first * step))
 
 
+def rowsInView(value: int, step: int, length: int, count: int,
+               single: bool) -> tuple[int, int] | None:
+    """The rows in view, (first, last), with the strip scrolled to `value`.
+
+    Cells are `step` long and `length` of the strip shows. With `single` (a
+    feed, one image to a screen) only the row most on screen counts, the
+    earlier of two equal ones. Otherwise every row at least half on screen
+    does, or the one most on screen if none is.
+    """
+    if count <= 0 or step <= 0 or length <= 0:
+        return None
+    shown: list[tuple[int, int]] = []  # (row, how much of it is on screen)
+    row = max(0, value // step)
+    while row < count and row * step < value + length:
+        shown.append((row, min((row + 1) * step, value + length) - max(row * step, value)))
+        row += 1
+    if not shown:
+        return None
+    most = max(shown, key=lambda entry: (entry[1], -entry[0]))[0]
+    if single:
+        return most, most
+    mostly = [row for row, part in shown if 2 * part >= step]
+    return (mostly[0], mostly[-1]) if mostly else (most, most)
+
+
 def fitTile(image: QImage, width: int, height: int) -> QPixmap:
     """`image` centred on a clear `width` x `height` tile.
 
@@ -121,6 +150,8 @@ class FilmStrip(QListWidget):
     renameRequested = Signal(int, str)
     # Why an edited name was not used: the edit ended with a name that has a problem.
     renameAbandoned = Signal(str)
+    # (first, last): the rows now in view; sent when they change.
+    viewChanged = Signal(int, int)
 
     def __init__(
         self,
@@ -137,6 +168,7 @@ class FilmStrip(QListWidget):
         self.budgetPixels = budgetPixels
         self.tile = QSize()
         self.loaded: dict[int, QSize] = {}  # row -> the size its picture was read at
+        self.viewed: tuple[int, int] | None = None  # the rows last said to be in view
         self.setViewMode(QListView.ViewMode.IconMode)
         self.setWrapping(False)
         self.setMovement(QListView.Movement.Static)
@@ -153,6 +185,7 @@ class FilmStrip(QListWidget):
         self.placeholder = self.style().standardIcon(QStyle.StandardPixmap.SP_FileIcon)
         self.itemActivated.connect(self.onItemActivated)
         self.alongScrollBar().valueChanged.connect(self.requestVisibleThumbnails)
+        self.alongScrollBar().valueChanged.connect(self.reportView)
         self.alongScrollBar().actionTriggered.connect(self.onScrollAction)
         self.fitThumbnails()
 
@@ -193,7 +226,9 @@ class FilmStrip(QListWidget):
             item.setFlags(item.flags() | Qt.ItemFlag.ItemIsEditable)
             self.addItem(item)
         self.tile = QSize()  # force a re-fit: the count changed
+        self.viewed = None  # new images: say what is in view even if it is row 0 again
         self.fitThumbnails()
+        self.reportView()
 
     def images(self) -> list[Path]:
         return [Path(self.item(row).data(pathRole)) for row in range(self.count())]
@@ -306,6 +341,7 @@ class FilmStrip(QListWidget):
         if not self.isVertical():
             self.updateThickness()
         self.requestVisibleThumbnails()
+        self.reportView()
 
     def updateThickness(self) -> None:
         """A row is as tall as one cell, plus its scroll bar only while that shows."""
@@ -315,6 +351,20 @@ class FilmStrip(QListWidget):
     def resizeEvent(self, event: QResizeEvent) -> None:
         super().resizeEvent(event)
         self.fitThumbnails()
+        self.reportView()  # more or less of the row may show, at the same size
+
+    def rowsInView(self) -> tuple[int, int] | None:
+        """The rows in view now, (first, last); None with nothing to show."""
+        if self.tile.isEmpty():
+            return None
+        return rowsInView(self.alongScrollBar().value(), self.cellStep(),
+                          self.availableLength(), self.count(), self.isVertical())
+
+    def reportView(self, *_args: object) -> None:
+        viewed = self.rowsInView()
+        if viewed is not None and viewed != self.viewed:
+            self.viewed = viewed
+            self.viewChanged.emit(*viewed)
 
     # --------------------------------------------------------- scrolling --
 

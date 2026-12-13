@@ -254,7 +254,7 @@ def testAPageButtonShowsThatPageWithItsPictures(qtbot, views, tmp_path, pagesOfT
         choosePage(qtbot, view, 3)
 
     assert view.filmStrip.images() == images[6:]
-    assert status.args == ["Page 3 of 3: Image 7 of 7."]
+    assert status.args == ["Currently viewing image 7 of 7"]  # counted in all, not the page
     assert not view.pageBar.nextButton.isEnabled()
     qtbot.waitUntil(lambda: pictureShown(view, 0), timeout=5000)  # read for this page
 
@@ -326,3 +326,57 @@ def testThePageButtonsStayPutFromPageToPage(qtbot, views, tmp_path, monkeypatch)
     onFirst = firstButtonX()
     choosePage(qtbot, view, 12)
     assert firstButtonX() == onFirst
+
+
+
+# -------------------------------------------------------- in view --
+
+
+def scrollToRow(view: SearchResultsView, row: int) -> None:
+    strip = view.filmStrip
+    strip.alongScrollBar().setValue(row * strip.cellStep())
+
+
+def testAfterASearchTheBarSaysWhichImageIsInView(qtbot, views, tmp_path, pagesOfThree) -> None:
+    makeImages(tmp_path, *(f"{letter}.png" for letter in "abcdefg"))
+    view = makeView(qtbot, views)
+    said: list[str] = []
+    view.statusMessage.connect(said.append)
+
+    view.showSearch(withFolder(tmp_path))
+    waitForSearch(qtbot, view)
+
+    assert said[-1] == "Currently viewing image 1 of 7"  # not the summary over again
+
+
+def testScrollingSaysTheNumberOfTheImageInViewAmongAllFound(
+        qtbot, views, tmp_path, pagesOfThree) -> None:
+    view, _images = pagedSearch(qtbot, views, tmp_path)
+    choosePage(qtbot, view, 2)
+
+    with qtbot.waitSignal(view.statusMessage) as status:
+        scrollToRow(view, 2)
+
+    assert status.args == ["Currently viewing image 6 of 7"]  # third on page 2
+
+
+def testScrollingWithinOneImageSaysNothingNew(qtbot, views, tmp_path, pagesOfThree) -> None:
+    view, _images = pagedSearch(qtbot, views, tmp_path)
+    said: list[str] = []
+    view.statusMessage.connect(said.append)
+
+    view.filmStrip.alongScrollBar().setValue(view.filmStrip.cellStep() // 4)  # still mostly a.png
+
+    assert said == []
+
+
+def testComingBackToTheTabSaysWhichImageIsInView(qtbot, views, tmp_path, pagesOfThree) -> None:
+    view, _images = pagedSearch(qtbot, views, tmp_path)
+    choosePage(qtbot, view, 3)
+    view.hide()
+    view.reportStatus("Something said on another tab")
+
+    with qtbot.waitSignal(view.statusMessage) as status:
+        view.show()
+
+    assert status.args == ["Currently viewing image 7 of 7"]

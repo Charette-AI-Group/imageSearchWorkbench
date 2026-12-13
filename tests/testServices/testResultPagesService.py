@@ -7,6 +7,7 @@ import pytest
 from imageSearchWorkbench.services.resultPagesService import (
     clampPage,
     describePage,
+    describeView,
     pageCount,
     pageNumbers,
     pageSlice,
@@ -58,3 +59,8 @@ def testAPageIsDescribedByTheImagesItShows() -> None:
     assert describePage(1, 500, 2345) == "Images 1–500 of 2,345"
     assert describePage(5, 500, 2345) == "Images 2,001–2,345 of 2,345"
     assert describePage(3, 500, 1001) == "Image 1,001 of 1,001"  # one on the last page
+
+
+def testWhatIsOnScreenIsCountedInAllTheImagesFound() -> None:
+    assert describeView(601, 601, 1298) == "Currently viewing image 602 of 1,298"
+    assert describeView(600, 611, 1298) == "Currently viewing images 601–612 of 1,298"

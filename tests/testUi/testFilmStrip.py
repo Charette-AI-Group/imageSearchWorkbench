@@ -13,6 +13,7 @@ from imageSearchWorkbench.ui.widgets.filmStrip import (
     cellPadding,
     feedTileSize,
     fitTile,
+    rowsInView,
     snappedStep,
     thumbnailSize,
 )
@@ -298,3 +299,33 @@ def testActivatingAnImageReportsItsPath(qtbot) -> None:
     with qtbot.waitSignal(strip.imageActivated) as activated:
         strip.itemActivated.emit(strip.item(1))
     assert activated.args == [Path("C:/photos/1.jpg")]
+
+
+
+# ------------------------------------------------------------ in view --
+
+
+def testAFeedNamesTheOneImageMostOnScreen() -> None:
+    assert rowsInView(0, 100, 100, 10, single=True) == (0, 0)
+    assert rowsInView(240, 100, 100, 10, single=True) == (2, 2)  # 60 of row 2, 40 of row 3
+    assert rowsInView(260, 100, 100, 10, single=True) == (3, 3)  # 40 of row 2, 60 of row 3
+
+
+def testAFeedHalfWayBetweenTwoNamesTheFirst() -> None:
+    assert rowsInView(250, 100, 100, 10, single=True) == (2, 2)
+
+
+def testARowNamesEveryImageAtLeastHalfOnScreen() -> None:
+    # 100 px cells, 450 px showing from 30: rows 0 (70 shown) to 4 (80 shown) count.
+    assert rowsInView(30, 100, 450, 10, single=False) == (0, 4)
+    # From 60: row 0 shows 40, less than half; row 5 shows 10.
+    assert rowsInView(60, 100, 450, 10, single=False) == (1, 4)
+
+
+def testAShortRowNamesAllItsImages() -> None:
+    assert rowsInView(0, 100, 900, 5, single=False) == (0, 4)
+
+
+def testNothingToShowIsNothingInView() -> None:
+    assert rowsInView(0, 100, 100, 0, single=True) is None
+    assert rowsInView(0, 0, 100, 5, single=True) is None
