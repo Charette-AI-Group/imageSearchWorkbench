@@ -20,14 +20,39 @@ def testMainWindowOpens(qtbot) -> None:
     assert mainWindow.statusBar().currentMessage() == "Ready"
 
 
-def testGreetButtonUpdatesLabel(qtbot) -> None:
+def testTheMainTabsAreSearchParametersThenSearchResults(qtbot) -> None:
     mainWindow = MainWindow()
     qtbot.addWidget(mainWindow)
-    mainWindow.show()
 
-    qtbot.mouseClick(mainWindow.greetButton, Qt.MouseButton.LeftButton)
+    tabs = mainWindow.tabWidget
+    assert mainWindow.centralWidget() is tabs
+    assert [tabs.tabText(i) for i in range(tabs.count())] == [
+        "Search Parameters", "Search Results",
+    ]
+    assert tabs.currentWidget() is mainWindow.searchParametersView
+    assert tabs.property("topLevelTabs") is True  # the open tab is highlighted
 
-    assert mainWindow.statusBar().currentMessage() == "Hello from Images Search Tool"
+
+def testAStartedSearchBringsTheResultsTabForward(qtbot, tmp_path) -> None:
+    mainWindow = MainWindow()
+    qtbot.addWidget(mainWindow)
+    mainWindow.searchParametersView.folderSection.addFolders([tmp_path])
+
+    mainWindow.searchParametersView.startSearchButton.click()
+
+    assert mainWindow.tabWidget.currentWidget() is mainWindow.searchResultsView
+    assert str(tmp_path) in mainWindow.searchResultsView.summaryLabel.text()
+    assert "not built yet" in mainWindow.statusBar().currentMessage()
+
+
+def testAnIncompleteSearchStaysOnItsTabAndSaysWhy(qtbot) -> None:
+    mainWindow = MainWindow()
+    qtbot.addWidget(mainWindow)
+
+    mainWindow.searchParametersView.startSearchButton.click()
+
+    assert mainWindow.tabWidget.currentWidget() is mainWindow.searchParametersView
+    assert "search folder" in mainWindow.statusBar().currentMessage()
 
 
 def testMenuBarStructure(qtbot) -> None:

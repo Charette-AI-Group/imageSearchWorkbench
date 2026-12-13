@@ -45,5 +45,14 @@ manualTimeoutSeconds = 3.0
 appDataDir = Path(os.environ.get("APPDATA", str(Path.home()))) / appName
 settingsFile = appDataDir / "settings.ini"
 windowTitle = appName
-defaultWindowWidth = 800
-defaultWindowHeight = 600
+defaultWindowWidth = 1000
+defaultWindowHeight = 760
+
+# Search by text description: the models offered, first is the default. None is
+# wired up yet - they name what the Search Parameters tab lets you pick while
+# the search engines are being developed.
+textSearchModels = (
+    "OpenCLIP ViT-B-32 (Local)",
+    "OpenCLIP ViT-L-14 (Local)",
+    "SigLIP So400m (Local)",
+)

@@ -1,32 +1,33 @@
 # Images Search Tool — user manual
 
-**Replace this page.** It ships with the template so that **Help > User Manual** opens
-something real from the first run instead of failing, and so there is an obvious place for the
-manual to go. `appConfig.manualPath` points here.
+Images Search Tool finds images in your folders by date, camera, likeness, or a
+description in words. The app is under development: you can set up a search and start it,
+but the searching itself is still being built, so the **Search Results** tab shows what you
+asked for rather than a list of matching images.
 
-## Publishing it
+## The two tabs
 
-Left as it is, the menu item opens this file from the checkout and makes no network request.
-Once the manual is pushed somewhere that renders markdown — GitHub renders the screenshots that
-a local `.md` opened in a text editor cannot — set `manualUrl` in `appConfig.py`:
+The tab you are on is shown in bold, with a coloured bar along its top.
 
-```python
-manualUrl = f"{repoUrl}/blob/main/docs/manual/README.md"
-```
+### Search Parameters
 
-The published copy then becomes the preferred one, with this file as the offline fallback. The
-app checks whether the published copy actually answers before sending anyone to it, off the
-interface thread, so a machine with no signal gets the local copy rather than a browser error.
+Set up a search here. The sections are ticked on and off independently. A section that is
+ticked off is greyed out and plays no part in the search.
 
-## A shape that works
+| Section | What it does |
+|---------|--------------|
+| **Search Folders** | The folders to search. **Add Folder...** adds one, **Remove Selected** and **Clear All** take them away. **Include Subfolders** searches everything below them too. **File Types** lists the extensions that count as images, separated by commas. |
+| **Date and EXIF Data** | **Filter by Date** keeps images from a date range, by the date they were taken (from the camera's EXIF data) or the date the file was last modified. **Camera Make** and **Camera Model** keep images whose EXIF data contains that text. **Only Images with a GPS Location** keeps geotagged images. |
+| **Similar or Duplicate Images** | Finds duplicates within the search folders, or images that look like a reference image you choose. **Method** picks how images are compared, and **Similarity** sets how alike they must be. |
+| **Search by Text Description (AI Model)** | Finds images matching a description such as *a red canoe on a lake at sunset*, using the AI model you pick, keeping the best matches up to **Maximum Results**. |
 
-One page per task, in the order somebody meets them, with an index here. Written for the person
-using the app, not the person maintaining it.
+**Start Search** checks the search first. If something is missing, such as a search folder or
+a description, the status bar at the bottom of the window says what to fix. Otherwise the app
+remembers your settings for next time and moves to **Search Results**.
 
-| # | Page | What it covers |
-|---|------|----------------|
-| 1 | `getting-started.md` | Installing and first run |
-| 2 | `<your-first-task>.md` | The thing the app is actually for |
+**Reset to Defaults** puts every section back the way it was when the app was first installed.
 
-Screenshots live beside the pages. Keep them current: a screenshot of an older layout is worse
-than no screenshot, because it is believed.
+### Search Results
+
+Lists the criteria of the last search. Matching images will be listed here once searching is
+built.

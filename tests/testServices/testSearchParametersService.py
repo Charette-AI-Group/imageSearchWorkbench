@@ -1,0 +1,128 @@
+"""Tests for checking, describing and remembering search parameters."""
+
+from __future__ import annotations
+
+import datetime
+import json
+
+from searchFixtures import everythingSet, withFolder
+
+from imagesSearchTool import appConfig
+from imagesSearchTool.models.searchParameters import (
+    SearchParameters,
+    SimilarityMode,
+)
+from imagesSearchTool.services import searchParametersService as service
+
+
+def testAFolderIsAllASearchNeeds(tmp_path) -> None:
+    assert service.problemsWith(withFolder(tmp_path)) == []
+
+
+def testNoFolderIsAProblem() -> None:
+    assert service.problemsWith(SearchParameters()) == ["Add at least one search folder."]
+
+
+def testAMissingFolderIsNamed(tmp_path) -> None:
+    gone = tmp_path / "gone"
+    problems = service.problemsWith(withFolder(gone))
+    assert len(problems) == 1 and str(gone) in problems[0]
+
+
+def testNoFileTypesIsAProblem(tmp_path) -> None:
+    parameters = withFolder(tmp_path)
+    parameters.folder.extensions = ()
+    assert service.problemsWith(parameters) == ["List at least one file type to search."]
+
+
+def testABackwardDateRangeIsAProblemOnlyWhenFilteringByDate(tmp_path) -> None:
+    parameters = withFolder(tmp_path)
+    parameters.dateExif.fromDate = datetime.date(2026, 5, 1)
+    parameters.dateExif.toDate = datetime.date(2026, 1, 1)
+    parameters.dateExif.enabled = True
+    assert service.problemsWith(parameters) == []
+
+    parameters.dateExif.filterByDate = True
+    assert service.problemsWith(parameters) == ["The From date is after the To date."]
+
+
+def testSimilarToNeedsAReferenceImageThatExists(tmp_path) -> None:
+    parameters = withFolder(tmp_path)
+    parameters.similarity.enabled = True
+    parameters.similarity.mode = SimilarityMode.similarTo
+    assert "reference image" in service.problemsWith(parameters)[0]
+
+    parameters.similarity.referenceImage = tmp_path / "missing.jpg"
+    assert "does not exist" in service.problemsWith(parameters)[0]
+
+    (tmp_path / "found.jpg").write_bytes(b"")
+    parameters.similarity.referenceImage = tmp_path / "found.jpg"
+    assert service.problemsWith(parameters) == []
+
+
+def testDuplicatesNeedNoReferenceImage(tmp_path) -> None:
+    parameters = withFolder(tmp_path)
+    parameters.similarity.enabled = True
+    assert service.problemsWith(parameters) == []
+
+
+def testTextSearchNeedsADescription(tmp_path) -> None:
+    parameters = withFolder(tmp_path)
+    parameters.textSearch.enabled = True
+    parameters.textSearch.query = "   "
+    assert service.problemsWith(parameters) == ["Type a description to search for."]
+
+
+def testADisabledCriterionIsNotChecked(tmp_path) -> None:
+    parameters = withFolder(tmp_path)
+    parameters.textSearch.query = ""
+    parameters.similarity.mode = SimilarityMode.similarTo
+    assert service.problemsWith(parameters) == []
+
+
+def testExtensionsAreCleanedUp() -> None:
+    assert service.parseExtensions(" JPG, .png;tif,, jpg ") == ("jpg", "png", "tif")
+
+
+def testDescribeListsOnlyTheCriteriaInUse(tmp_path) -> None:
+    parameters = withFolder(tmp_path)
+    assert len(service.describe(parameters)) == 2  # folders and file types
+
+    parameters.textSearch.enabled = True
+    parameters.textSearch.query = "a red canoe"
+    lines = service.describe(parameters)
+    assert len(lines) == 3
+    assert "a red canoe" in lines[-1]
+    assert appConfig.textSearchModels[0] in lines[-1]
+
+
+def testParametersSurviveARestart(tmp_path) -> None:
+    parameters = everythingSet(tmp_path)
+    service.saveParameters(parameters)
+    assert service.loadParameters() == parameters
+
+
+def testNothingSavedGivesTheDefaults() -> None:
+    assert service.loadParameters() == SearchParameters()
+
+
+def testAnOlderSaveMissingNewOptionsStillLoads(tmp_path) -> None:
+    """Options added later must not break the settings of the session before."""
+    stored = json.dumps({"folder": {"folders": [str(tmp_path)], "retired": 1}})
+    loaded = service.fromJson(stored)
+    assert loaded.folder.folders == [tmp_path]
+    assert loaded.similarity == SearchParameters().similarity
+
+
+def testAnUnreadableValueFallsBackToItsDefault() -> None:
+    stored = json.dumps({"similarity": {"mode": "nonsense", "thresholdPercent": 60}})
+    loaded = service.fromJson(stored)
+    assert loaded.similarity.mode == SimilarityMode.duplicates
+    assert loaded.similarity.thresholdPercent == 60
+
+
+def testACorruptSaveGivesTheDefaults() -> None:
+    from imagesSearchTool.services import settingsService
+
+    settingsService.writeValue(service.settingsKey, "{not json")
+    assert service.loadParameters() == SearchParameters()

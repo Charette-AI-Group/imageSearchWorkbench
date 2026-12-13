@@ -12,19 +12,17 @@ from PySide6.QtGui import (
     QDesktopServices,
     QKeySequence,
 )
-from PySide6.QtWidgets import (
-    QMainWindow,
-    QMessageBox,
-    QPushButton,
-    QVBoxLayout,
-    QWidget,
-)
+from PySide6.QtWidgets import QMainWindow, QMessageBox
 
 from imagesSearchTool import appConfig
+from imagesSearchTool.models.searchParameters import SearchParameters
 from imagesSearchTool.services import themeService
 from imagesSearchTool.services.manualWorker import ManualWorker
 from imagesSearchTool.ui.dialogs.aboutDialog import showAbout
 from imagesSearchTool.ui.dialogs.errorDialog import showError
+from imagesSearchTool.ui.searchParameters.searchParametersView import SearchParametersView
+from imagesSearchTool.ui.searchResults.searchResultsView import SearchResultsView
+from imagesSearchTool.ui.widgets.fullWidthTabWidget import FullWidthTabWidget
 from imagesSearchTool.ui.widgets.reportingView import ReportingView
 
 
@@ -36,17 +34,24 @@ class MainWindow(QMainWindow):
         self.manualWorker: ManualWorker | None = None
 
         self.buildMenuBar()
+        self.buildTabs()
         self.showStatus("Ready")
 
-        self.greetButton = QPushButton("Say Hello")
-        self.greetButton.clicked.connect(self.onGreetClicked)
+    def buildTabs(self) -> None:
+        self.tabWidget = FullWidthTabWidget()
+        self.tabWidget.setObjectName("mainTabWidget")
+        self.searchParametersView = SearchParametersView()
+        self.searchResultsView = SearchResultsView()
+        for view in (self.searchParametersView, self.searchResultsView):
+            self.connectView(view)
+            self.tabWidget.addTab(view, view.tabTitle)
+        self.searchParametersView.searchRequested.connect(self.onSearchRequested)
+        self.setCentralWidget(self.tabWidget)
 
-        centralWidget = QWidget()
-        layout = QVBoxLayout(centralWidget)
-        layout.addWidget(self.greetButton)
-        layout.addStretch()
-
-        self.setCentralWidget(centralWidget)
+    def onSearchRequested(self, parameters: SearchParameters) -> None:
+        """A checked search goes to the results tab, which comes to the front."""
+        self.tabWidget.setCurrentWidget(self.searchResultsView)
+        self.searchResultsView.showSearch(parameters)
 
     def buildMenuBar(self) -> None:
         # Menus are kept as attributes: features can extend them later, and it
@@ -191,6 +196,3 @@ class MainWindow(QMainWindow):
             self.showStatus(
                 "Thank you - the donation page is opening in your browser."
             )
-
-    def onGreetClicked(self) -> None:
-        self.showStatus("Hello from Images Search Tool")
