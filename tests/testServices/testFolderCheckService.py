@@ -49,3 +49,17 @@ def testTheWorkerReportsFromItsOwnThread(qtbot, tmp_path) -> None:
     worker.wait(5000)
 
     assert result.args == [[gone]]
+
+
+def testTheNearestExistingFolderIsTheFolderItselfWhenThere(tmp_path) -> None:
+    assert folderCheckService.nearestExistingFolder(tmp_path) == tmp_path
+
+
+def testAGoneFolderLeadsToItsClosestParentThatExists(tmp_path) -> None:
+    gone = tmp_path / "gone" / "deeper"
+    assert folderCheckService.nearestExistingFolder(gone) == tmp_path
+
+
+def testNoExistingParentAtAllGivesNone(monkeypatch) -> None:
+    monkeypatch.setattr(folderCheckService, "folderExists", lambda folder: False)
+    assert folderCheckService.nearestExistingFolder(Path(r"Q:\nowhere")) is None

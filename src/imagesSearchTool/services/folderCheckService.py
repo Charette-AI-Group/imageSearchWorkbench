@@ -29,6 +29,18 @@ def missingFolders(folders: list[Path]) -> list[Path]:
     return [folder for folder in folders if not folderExists(folder)]
 
 
+def nearestExistingFolder(folder: Path) -> Path | None:
+    """`folder` itself if it exists, else its closest existing parent; None if none does.
+
+    Where a folder dialog should open for a folder that has gone, so the
+    reader starts next to where it was rather than somewhere unrelated.
+    """
+    for candidate in (folder, *folder.parents):
+        if folderExists(candidate):
+            return candidate
+    return None
+
+
 def describeCheck(checked: int, missing: int) -> str:
     """The status line after the check at startup."""
     if not missing:

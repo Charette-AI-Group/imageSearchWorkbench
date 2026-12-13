@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import datetime
 
+from PySide6.QtCore import Qt
 from searchFixtures import everythingSet
 
 from imagesSearchTool.models.searchParameters import (
@@ -225,3 +226,108 @@ def testTheFileNameFieldIsGreyedOutWithItsSection(qtbot) -> None:
     assert not section.fileNameEdit.isEnabled()
     section.setChecked(True)
     assert section.fileNameEdit.isEnabled()
+
+
+def answerTheFolderDialogWith(monkeypatch, section, answer):
+    """Stand in for the folder dialog; records where it was asked to open."""
+    asked: list = []
+
+    def choose(title, start):
+        asked.append((title, start))
+        return answer
+
+    monkeypatch.setattr(section, "chooseFolder", choose)
+    return asked
+
+
+def doubleClick(qtbot, listWidget, row: int) -> None:
+    item = listWidget.item(row)
+    qtbot.waitUntil(lambda: listWidget.visualItemRect(item).isValid(), timeout=2000)
+    where = listWidget.visualItemRect(item).center()
+    # As a real mouse sends it: the first click, then the double-click.
+    qtbot.mouseClick(listWidget.viewport(), Qt.MouseButton.LeftButton, pos=where)
+    qtbot.mouseDClick(listWidget.viewport(), Qt.MouseButton.LeftButton, pos=where)
+
+
+def testDoubleClickingAFolderOpensTheDialogThereAndReplacesIt(qtbot, tmp_path, monkeypatch) -> None:
+    first, second, child = tmp_path / "first", tmp_path / "second", tmp_path / "second" / "child"
+    child.mkdir(parents=True)
+    first.mkdir()
+    view = makeView(qtbot)
+    view.show()
+    section = view.folderSection
+    section.addFolders([first, second])
+    asked = answerTheFolderDialogWith(monkeypatch, section, child)
+
+    with qtbot.waitSignal(section.foldersChanged):
+        doubleClick(qtbot, section.folderList, 1)
+
+    assert asked == [("Change Search Folder", second)]
+    assert section.folders() == [first, child]  # same place in the list
+    assert searchParametersService.loadParameters().folder.folders == [first, child]
+
+
+def testAParentFolderCanWidenTheSearch(qtbot, tmp_path, monkeypatch) -> None:
+    child = tmp_path / "child"
+    child.mkdir()
+    view = makeView(qtbot)
+    section = view.folderSection
+    section.addFolders([child])
+    answerTheFolderDialogWith(monkeypatch, section, tmp_path)
+
+    section.onFolderActivated(section.folderList.item(0))
+
+    assert section.folders() == [tmp_path]
+
+
+def testCancellingTheDialogChangesNothing(qtbot, tmp_path, monkeypatch) -> None:
+    view = makeView(qtbot)
+    section = view.folderSection
+    section.addFolders([tmp_path])
+    answerTheFolderDialogWith(monkeypatch, section, None)
+    changes: list[None] = []
+    section.foldersChanged.connect(lambda: changes.append(None))
+
+    section.onFolderActivated(section.folderList.item(0))
+
+    assert section.folders() == [tmp_path] and changes == []
+
+
+def testChoosingAFolderAlreadyListedLeavesItListedOnce(qtbot, tmp_path, monkeypatch) -> None:
+    a, b, c = tmp_path / "a", tmp_path / "b", tmp_path / "c"
+    view = makeView(qtbot)
+    section = view.folderSection
+    section.addFolders([a, b, c])
+    answerTheFolderDialogWith(monkeypatch, section, a)
+
+    section.onFolderActivated(section.folderList.item(2))
+
+    assert section.folders() == [a, b]
+
+
+def testAMissingFolderOpensTheDialogAtItsNearestParentAndLosesItsMark(
+    qtbot, tmp_path, monkeypatch
+) -> None:
+    gone = tmp_path / "unplugged" / "photos"
+    found = tmp_path / "found"
+    found.mkdir()
+    view = makeView(qtbot)
+    section = view.folderSection
+    section.addFolders([gone])
+    section.markMissing([gone])
+    asked = answerTheFolderDialogWith(monkeypatch, section, found)
+
+    section.onFolderActivated(section.folderList.item(0))
+
+    assert asked[0][1] == tmp_path
+    assert section.folders() == [found]
+    assert section.missingFolders() == []
+    item = section.folderList.item(0)
+    assert not item.font().italic() and "Double-click to change" in item.toolTip()
+    assert not section.removeMissingButton.isEnabled()
+
+
+def testEveryFolderSaysItCanBeChanged(qtbot, tmp_path) -> None:
+    view = makeView(qtbot)
+    view.folderSection.addFolders([tmp_path])
+    assert "Double-click" in view.folderSection.folderList.item(0).toolTip()
