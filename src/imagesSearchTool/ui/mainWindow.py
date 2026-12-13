@@ -40,6 +40,8 @@ class MainWindow(QMainWindow):
         self.buildMenuBar()
         self.buildTabs()
         self.showStatus("Ready")
+        # Saved folders can vanish between sessions; the check reports when it is done.
+        self.searchParametersView.checkFolders()
 
     def buildTabs(self) -> None:
         self.tabWidget = FullWidthTabWidget()
@@ -189,8 +191,9 @@ class MainWindow(QMainWindow):
         self.manualAction.setEnabled(True)
 
     def closeEvent(self, event: QCloseEvent) -> None:
-        # Where the window is, for the next start.
+        # Where the window is and what the search form holds, for the next start.
         windowStateService.saveGeometry(self.saveGeometry())
+        self.searchParametersView.shutDown(appConfig.folderCheckWaitMilliseconds)
         if self.manualWorker is not None:
             # Short, but a thread running into interpreter shutdown turns a
             # clean exit into a crash.

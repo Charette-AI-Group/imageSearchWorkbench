@@ -271,3 +271,32 @@ def testTheFirstRunUsesTheDefaultSize(qtbot, monkeypatch) -> None:
     assert mainWindow.size().toTuple() == (
         appConfig.defaultWindowWidth, appConfig.defaultWindowHeight
     )
+
+
+def testTheSavedFoldersAreCheckedWhenTheAppOpens(qtbot, tmp_path) -> None:
+    gone = tmp_path / "unplugged"
+    first = MainWindow()
+    qtbot.addWidget(first)
+    first.searchParametersView.folderSection.addFolders([tmp_path, gone])
+    first.close()
+
+    reopened = MainWindow()
+    qtbot.addWidget(reopened)
+    section = reopened.searchParametersView.folderSection
+
+    assert section.folders() == [tmp_path, gone]  # kept: the drive may come back
+    qtbot.waitUntil(lambda: section.missingFolders() == [gone], timeout=5000)
+    assert "no longer exists" in reopened.statusBar().currentMessage()
+
+
+def testClosingKeepsTheSearchFormForNextTime(qtbot, tmp_path) -> None:
+    first = MainWindow()
+    qtbot.addWidget(first)
+    first.searchParametersView.dateExifSection.setChecked(True)
+    first.searchParametersView.dateExifSection.cameraMakeEdit.setText("Fujifilm")
+    first.close()
+
+    reopened = MainWindow()
+    qtbot.addWidget(reopened)
+
+    assert reopened.searchParametersView.parameters().dateExif.cameraMake == "Fujifilm"

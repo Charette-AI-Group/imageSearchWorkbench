@@ -48,6 +48,10 @@ windowTitle = appName
 defaultWindowWidth = 1000
 defaultWindowHeight = 760
 
+# How long closing the app waits for the startup folder check to end. A
+# vanished network share can stall that check; closing must not hang on it.
+folderCheckWaitMilliseconds = 5000
+
 # Search by text description: the models offered, first is the default. None is
 # wired up yet - they name what the Search Parameters tab lets you pick while
 # the search engines are being developed.

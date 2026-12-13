@@ -136,3 +136,72 @@ def testResetPutsTheDefaultsBack(qtbot, tmp_path) -> None:
     view.resetButton.click()
 
     assert view.parameters() == SearchParameters()
+
+
+def testMissingFoldersAreMarkedAndCanBeRemovedTogether(qtbot, tmp_path) -> None:
+    view = makeView(qtbot)
+    section = view.folderSection
+    gone = tmp_path / "gone"
+    section.addFolders([tmp_path, gone])
+    assert not section.removeMissingButton.isEnabled()
+
+    section.markMissing([gone])
+
+    assert section.missingFolders() == [gone]
+    marked = section.folderList.item(1)
+    assert marked.font().italic() and "not found" in marked.toolTip()
+    assert not section.folderList.item(0).font().italic()
+    assert section.removeMissingButton.isEnabled()
+
+    section.removeMissingButton.click()
+
+    assert section.folders() == [tmp_path]
+    assert not section.removeMissingButton.isEnabled()
+
+
+def testChangingTheFoldersSavesThemStraightAway(qtbot, tmp_path) -> None:
+    """Without pressing Start Search, and before the app closes."""
+    view = makeView(qtbot)
+    view.folderSection.addFolders([tmp_path])
+    assert searchParametersService.loadParameters().folder.folders == [tmp_path]
+
+    view.folderSection.clearFolders()
+    assert searchParametersService.loadParameters().folder.folders == []
+
+
+def testShowingTheSavedFoldersDoesNotCountAsAChange(qtbot, tmp_path) -> None:
+    view = makeView(qtbot)
+    changes: list[None] = []
+    view.folderSection.foldersChanged.connect(lambda: changes.append(None))
+
+    view.loadParameters(everythingSet(tmp_path))
+
+    assert changes == []
+
+
+def testShuttingDownKeepsTheWholeForm(qtbot, tmp_path) -> None:
+    view = makeView(qtbot)
+    view.loadParameters(everythingSet(tmp_path))
+
+    view.shutDown(1000)
+
+    assert searchParametersService.loadParameters() == everythingSet(tmp_path)
+
+
+def testTheFolderCheckMarksWhatIsGoneAndSaysSo(qtbot, tmp_path) -> None:
+    view = makeView(qtbot)
+    gone = tmp_path / "gone"
+    view.folderSection.addFolders([tmp_path, gone])
+
+    with qtbot.waitSignal(view.statusMessage, timeout=5000) as status:
+        view.checkFolders()
+
+    assert view.folderSection.missingFolders() == [gone]
+    assert status.args[0].startswith("1 saved search folder no longer exists.")
+    qtbot.waitUntil(lambda: view.folderCheckWorker is None, timeout=5000)
+
+
+def testNoFoldersMeansNoCheck(qtbot) -> None:
+    view = makeView(qtbot)
+    view.checkFolders()
+    assert view.folderCheckWorker is None

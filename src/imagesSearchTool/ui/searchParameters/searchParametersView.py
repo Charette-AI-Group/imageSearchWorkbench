@@ -2,9 +2,15 @@
 
 To add a search option, write a SearchSection for it and add it to
 `buildSections` - the tab loads, reads and resets every section the same way.
+
+The form is remembered between sessions: saved when a search starts, when the
+search folders change, and when the app closes. The saved folders are checked
+when the app opens, off the interface thread, and any that are gone are marked.
 """
 
 from __future__ import annotations
+
+from pathlib import Path
 
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (
@@ -16,7 +22,8 @@ from PySide6.QtWidgets import (
 )
 
 from imagesSearchTool.models.searchParameters import SearchParameters
-from imagesSearchTool.services import searchParametersService
+from imagesSearchTool.services import folderCheckService, searchParametersService
+from imagesSearchTool.services.folderCheckService import FolderCheckWorker
 from imagesSearchTool.ui.searchParameters.dateExifSection import DateExifSection
 from imagesSearchTool.ui.searchParameters.folderSection import FolderSection
 from imagesSearchTool.ui.searchParameters.searchSection import SearchSection
@@ -32,7 +39,10 @@ class SearchParametersView(ReportingView):
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
+        self.folderCheckWorker: FolderCheckWorker | None = None
+        self.folderCheckCount = 0
         self.sections = self.buildSections()
+        self.folderSection.foldersChanged.connect(self.saveParameters)
 
         content = QWidget()
         contentLayout = QVBoxLayout(content)
@@ -80,6 +90,40 @@ class SearchParametersView(ReportingView):
         for section in self.sections:
             section.applyTo(parameters)
         return parameters
+
+    def saveParameters(self) -> None:
+        """Remember the form as it is now, whether or not it would pass its checks."""
+        searchParametersService.saveParameters(self.parameters())
+
+    def checkFolders(self) -> None:
+        """Look for the listed folders off the interface thread; marks the missing ones."""
+        folders = self.folderSection.folders()
+        if not folders or self.folderCheckWorker is not None:
+            return
+        self.folderCheckCount = len(folders)
+        worker = FolderCheckWorker(folders, parent=self)
+        # A bound method of this view, not a lambda: Qt then queues the result
+        # onto the interface thread instead of running it on the worker's.
+        worker.checked.connect(self.onFoldersChecked)
+        worker.finished.connect(self.onFolderCheckFinished)
+        self.folderCheckWorker = worker
+        worker.start()
+
+    def onFoldersChecked(self, missing: list[Path]) -> None:
+        self.folderSection.markMissing(missing)
+        self.reportStatus(folderCheckService.describeCheck(self.folderCheckCount, len(missing)))
+
+    def onFolderCheckFinished(self) -> None:
+        if self.folderCheckWorker is not None:
+            self.folderCheckWorker.deleteLater()
+            self.folderCheckWorker = None
+
+    def shutDown(self, waitMilliseconds: int) -> None:
+        """Called as the app closes: keep the form, and let a check in flight end."""
+        self.saveParameters()
+        if self.folderCheckWorker is not None:
+            # A thread running into interpreter shutdown turns a clean exit into a crash.
+            self.folderCheckWorker.wait(waitMilliseconds)
 
     def onReset(self) -> None:
         self.loadParameters(SearchParameters())
