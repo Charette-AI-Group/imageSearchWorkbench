@@ -1,10 +1,12 @@
-"""A single row of image thumbnails, sized by how many there are.
+"""A strip of image thumbnails, one line of them, sized by how many there are.
 
-The thumbnails share the strip's width, so a handful of images show large and
-many show small. They never shrink below a minimum: once the share would be
-smaller than that, the strip keeps the minimum and a horizontal scroll bar
-appears instead. The strip's height follows the thumbnail size, so it takes no
-more room than its images need.
+The strip runs vertically by default - a column down the side of its tab, as
+long as the tab is tall - or horizontally as a row. Either way the thumbnails
+share the strip's length, so a handful of images show large and many show
+small. They never shrink below a minimum: once the share would be smaller than
+that, the strip keeps the minimum and a scroll bar appears instead. The
+strip's thickness follows the thumbnail size, so it takes no more room across
+than its images need.
 
 Double-clicking an image (or pressing Enter on it) emits `imageActivated`
 with its path; the strip does not decide what opening means.
@@ -31,23 +33,26 @@ cellPadding = 12  # px around each thumbnail inside its cell
 labelLines = 1
 
 
-def thumbnailSize(count: int, availableWidth: int, minimum: int, maximum: int) -> int:
-    """The thumbnail edge that lets `count` cells share `availableWidth`, within limits.
+def thumbnailSize(
+    count: int, availableLength: int, minimum: int, maximum: int, overhead: int = cellPadding
+) -> int:
+    """The thumbnail edge that lets `count` cells share `availableLength`, within limits.
 
-    Each cell is the thumbnail plus `cellPadding`. Below `minimum` the strip
-    scrolls rather than shrinking further.
+    Each cell is the thumbnail plus `overhead` along the strip: the padding,
+    and in a vertical strip the name under the picture as well. Below
+    `minimum` the strip scrolls rather than shrinking further.
     """
     if count <= 0:
         return maximum
-    share = availableWidth // count - cellPadding
+    share = availableLength // count - overhead
     return max(minimum, min(maximum, share))
 
 
 def squareTile(image: QImage) -> QPixmap:
     """`image` centred on a clear square, so tall and wide pictures take the same room.
 
-    Without it each name sits right under its own picture, and a row mixing
-    portrait and landscape images has its names at different heights.
+    Without it each name sits right under its own picture, and a strip mixing
+    portrait and landscape images has its names out of line.
     """
     edge = max(image.width(), image.height())
     tile = QPixmap(edge, edge)
@@ -61,12 +66,20 @@ def squareTile(image: QImage) -> QPixmap:
 class FilmStrip(QListWidget):
     imageActivated = Signal(Path)
 
-    def __init__(self, minimum: int, maximum: int, parent: QWidget | None = None) -> None:
+    def __init__(
+        self,
+        minimum: int,
+        maximum: int,
+        orientation: Qt.Orientation = Qt.Orientation.Vertical,
+        parent: QWidget | None = None,
+    ) -> None:
         super().__init__(parent)
         self.minimum = minimum
         self.maximum = maximum
+        self.orientation = orientation
+        vertical = self.isVertical()
         self.setViewMode(QListView.ViewMode.IconMode)
-        self.setFlow(QListView.Flow.LeftToRight)
+        self.setFlow(QListView.Flow.TopToBottom if vertical else QListView.Flow.LeftToRight)
         self.setWrapping(False)
         self.setMovement(QListView.Movement.Static)
         self.setResizeMode(QListView.ResizeMode.Adjust)
@@ -74,14 +87,25 @@ class FilmStrip(QListWidget):
         self.setWordWrap(False)
         self.setTextElideMode(Qt.TextElideMode.ElideMiddle)
         self.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
-        self.setHorizontalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
-        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
-        self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        alongPolicy, acrossPolicy = (Qt.ScrollBarPolicy.ScrollBarAsNeeded,
+                                     Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        if vertical:
+            self.setVerticalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
+            self.setVerticalScrollBarPolicy(alongPolicy)
+            self.setHorizontalScrollBarPolicy(acrossPolicy)
+            self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Expanding)
+        else:
+            self.setHorizontalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
+            self.setHorizontalScrollBarPolicy(alongPolicy)
+            self.setVerticalScrollBarPolicy(acrossPolicy)
+            self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.placeholder = self.style().standardIcon(QStyle.StandardPixmap.SP_FileIcon)
         self.itemActivated.connect(self.onItemActivated)
         self.currentSize = 0
         self.fitThumbnails()
+
+    def isVertical(self) -> bool:
+        return self.orientation == Qt.Orientation.Vertical
 
     def setImages(self, images: list[Path]) -> None:
         """Show `images` with a placeholder each, until setThumbnail brings the picture."""
@@ -107,34 +131,55 @@ class FilmStrip(QListWidget):
     def thumbnailEdge(self) -> int:
         return self.currentSize
 
-    def needsScrolling(self) -> bool:
-        return self.count() * (self.currentSize + cellPadding) > self.availableWidth()
+    # ---------------------------------------------------------- sizing --
 
-    def availableWidth(self) -> int:
-        return max(0, self.width() - 2 * self.frameWidth())
+    def labelHeight(self) -> int:
+        return self.fontMetrics().height() * labelLines
+
+    def cellOverhead(self) -> int:
+        """What a cell adds to its thumbnail along the strip."""
+        return cellPadding + (self.labelHeight() if self.isVertical() else 0)
+
+    def availableLength(self) -> int:
+        length = self.height() if self.isVertical() else self.width()
+        return max(0, length - 2 * self.frameWidth())
+
+    def needsScrolling(self) -> bool:
+        return self.count() * (self.currentSize + self.cellOverhead()) > self.availableLength()
 
     def fitThumbnails(self) -> None:
-        """Size the thumbnails for the current count and width, and the strip to match."""
-        size = thumbnailSize(self.count(), self.availableWidth(), self.minimum, self.maximum)
+        """Size the thumbnails for the current count and length, and the strip to match."""
+        size = thumbnailSize(self.count(), self.availableLength(), self.minimum, self.maximum,
+                             self.cellOverhead())
         if size == self.currentSize:
             return
         self.currentSize = size
         self.setIconSize(QSize(size, size))
-        textHeight = self.fontMetrics().height() * labelLines
-        self.setGridSize(QSize(size + cellPadding, size + textHeight + cellPadding))
-        self.updateHeight()
+        self.setGridSize(QSize(size + cellPadding, size + self.labelHeight() + cellPadding))
+        self.updateThickness()
 
-    def updateHeight(self) -> None:
-        # Room for the scroll bar is kept only when it shows, so it never covers the names.
+    def updateThickness(self) -> None:
+        """Make the strip as thick as one cell, plus its scroll bar while that shows.
+
+        Room for the scroll bar is kept only when it shows, so it never covers
+        the pictures or their names.
+        """
         scrollBar = (self.style().pixelMetric(QStyle.PixelMetric.PM_ScrollBarExtent)
                      if self.needsScrolling() else 0)
-        self.setFixedHeight(self.gridSize().height() + 2 * self.frameWidth() + scrollBar)
+        frame = 2 * self.frameWidth()
+        if self.isVertical():
+            self.setFixedWidth(self.gridSize().width() + frame + scrollBar)
+        else:
+            self.setFixedHeight(self.gridSize().height() + frame + scrollBar)
 
     def resizeEvent(self, event: QResizeEvent) -> None:
         super().resizeEvent(event)
-        if event.size().width() != event.oldSize().width():
+        size, old = event.size(), event.oldSize()
+        lengthChanged = (size.height() != old.height() if self.isVertical()
+                         else size.width() != old.width())
+        if lengthChanged:
             self.fitThumbnails()
-            self.updateHeight()
+            self.updateThickness()
 
     def onItemActivated(self, item: QListWidgetItem) -> None:
         self.imageActivated.emit(Path(item.data(pathRole)))

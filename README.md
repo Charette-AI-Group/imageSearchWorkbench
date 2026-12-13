@@ -57,7 +57,8 @@ in the palette's highlight colour, and opens into its page.
   remembers them for the next launch, and hands them to the results tab.
 - **Search Results** (`ui/searchResults/searchResultsView.py`): runs the search on a
   thread (`services/searchWorkers.py`, `services/imageSearchService.py`) and shows the
-  matches in a self-sizing film strip (`ui/widgets/filmStrip.py`), with thumbnails read
+  matches in a self-sizing vertical film strip (`ui/widgets/filmStrip.py`,
+  which also runs horizontally if given `Qt.Orientation.Horizontal`), with thumbnails read
   on a second thread. Double-clicking opens an image in the system's default viewer.
 
 `imageSearchService` applies the folders, file types, File Name Contains and the

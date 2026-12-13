@@ -4,7 +4,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QImage
+from PySide6.QtWidgets import QListView, QStyle
 
 from imagesSearchTool.ui.widgets.filmStrip import (
     FilmStrip,
@@ -21,51 +24,94 @@ def testFewImagesShowLargeCappedAtTheMaximum() -> None:
     assert thumbnailSize(2, 1000, minimum, maximum) == maximum
 
 
-def testMoreImagesShareTheWidth() -> None:
+def testMoreImagesShareTheLength() -> None:
     assert thumbnailSize(8, 1000, minimum, maximum) == 1000 // 8 - cellPadding
+
+
+def testAVerticalCellAlsoMakesRoomForTheName() -> None:
+    """The name sits under the picture, so down a column it takes length too."""
+    assert thumbnailSize(8, 1000, minimum, maximum, overhead=30) == 1000 // 8 - 30
 
 
 def testThumbnailsNeverShrinkBelowTheMinimum() -> None:
     assert thumbnailSize(500, 1000, minimum, maximum) == minimum
 
 
-def makeStrip(qtbot, count: int, width: int = 1000) -> FilmStrip:
-    strip = FilmStrip(minimum, maximum)
+vertical, horizontal = Qt.Orientation.Vertical, Qt.Orientation.Horizontal
+bothWays = pytest.mark.parametrize(
+    "orientation", [vertical, horizontal], ids=["vertical", "horizontal"]
+)
+
+
+def makeStrip(qtbot, count: int, length: int = 1000,
+              orientation: Qt.Orientation = vertical) -> FilmStrip:
+    """A strip `length` px long in its own direction."""
+    strip = FilmStrip(minimum, maximum, orientation)
     qtbot.addWidget(strip)
-    strip.resize(width, 200)
+    strip.resize(*((300, length) if orientation == vertical else (length, 300)))
     strip.show()
     strip.setImages([Path(f"C:/photos/{number}.jpg") for number in range(count)])
     return strip
 
 
-def testTheThumbnailsShrinkAsImagesAreAdded(qtbot) -> None:
-    few, many = makeStrip(qtbot, 2), makeStrip(qtbot, 9)
+def thickness(strip: FilmStrip) -> int:
+    return strip.width() if strip.isVertical() else strip.height()
+
+
+def alongScrollBar(strip: FilmStrip):
+    return strip.verticalScrollBar() if strip.isVertical() else strip.horizontalScrollBar()
+
+
+def testTheStripRunsVerticallyByDefault(qtbot) -> None:
+    strip = FilmStrip(minimum, maximum)
+    qtbot.addWidget(strip)
+    assert strip.isVertical()
+    assert strip.flow() == QListView.Flow.TopToBottom
+
+
+@bothWays
+def testTheThumbnailsShrinkAsImagesAreAdded(qtbot, orientation) -> None:
+    few = makeStrip(qtbot, 2, orientation=orientation)
+    many = makeStrip(qtbot, 6, orientation=orientation)
     assert few.thumbnailEdge() > many.thumbnailEdge()
     assert few.iconSize().width() == few.thumbnailEdge()
 
 
-def testTheStripIsOnlyAsTallAsItsThumbnails(qtbot) -> None:
-    few, many = makeStrip(qtbot, 2), makeStrip(qtbot, 9)
-    assert few.height() > many.height()
-    assert few.height() >= few.thumbnailEdge()
+@bothWays
+def testTheStripIsOnlyAsThickAsItsThumbnails(qtbot, orientation) -> None:
+    few = makeStrip(qtbot, 2, orientation=orientation)
+    many = makeStrip(qtbot, 6, orientation=orientation)
+    assert thickness(few) > thickness(many)
+    assert thickness(few) >= few.thumbnailEdge()
 
 
-def testTheScrollBarAppearsOnlyOnceTheMinimumIsReached(qtbot) -> None:
-    fits = makeStrip(qtbot, 9)
+@bothWays
+def testTheScrollBarAppearsOnlyOnceTheMinimumIsReached(qtbot, orientation) -> None:
+    fits = makeStrip(qtbot, 6, orientation=orientation)
     assert not fits.needsScrolling()
-    qtbot.waitUntil(lambda: not fits.horizontalScrollBar().isVisible(), timeout=2000)
+    qtbot.waitUntil(lambda: not alongScrollBar(fits).isVisible(), timeout=2000)
 
-    crowded = makeStrip(qtbot, 60)
+    crowded = makeStrip(qtbot, 60, orientation=orientation)
     assert crowded.thumbnailEdge() == minimum
     assert crowded.needsScrolling()
-    qtbot.waitUntil(lambda: crowded.horizontalScrollBar().isVisible(), timeout=2000)
+    qtbot.waitUntil(lambda: alongScrollBar(crowded).isVisible(), timeout=2000)
 
 
-def testWideningTheWindowRefitsTheThumbnails(qtbot) -> None:
-    strip = makeStrip(qtbot, 8, width=600)
+def testAScrollingColumnMakesRoomForItsScrollBar(qtbot) -> None:
+    """So the scroll bar never covers the pictures or their names."""
+    fits, crowded = makeStrip(qtbot, 2), makeStrip(qtbot, 60)
+    frame = 2 * fits.frameWidth()
+    assert fits.width() == fits.gridSize().width() + frame
+    extent = crowded.style().pixelMetric(QStyle.PixelMetric.PM_ScrollBarExtent)
+    assert crowded.width() == crowded.gridSize().width() + 2 * crowded.frameWidth() + extent
+
+
+@bothWays
+def testLengtheningTheStripRefitsTheThumbnails(qtbot, orientation) -> None:
+    strip = makeStrip(qtbot, 6, length=600, orientation=orientation)
     before = strip.thumbnailEdge()
 
-    strip.resize(1200, 200)
+    strip.resize(*((strip.width(), 1200) if strip.isVertical() else (1200, strip.height())))
 
     qtbot.waitUntil(lambda: strip.thumbnailEdge() > before, timeout=2000)
 

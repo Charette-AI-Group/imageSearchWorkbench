@@ -1,4 +1,7 @@
-"""The Search Results tab: what was asked for, and a film strip of what was found.
+"""The Search Results tab: a film strip of what was found, beside what was asked for.
+
+The strip is a column down the left of the tab, as tall as the tab, so a long
+list of results has the most room the window can give it.
 
 The search and the thumbnails each run on their own thread (services/
 searchWorkers.py). A new search stops the previous one; results from a worker
@@ -12,9 +15,9 @@ from __future__ import annotations
 import html
 from pathlib import Path
 
-from PySide6.QtCore import QUrl
+from PySide6.QtCore import Qt, QUrl
 from PySide6.QtGui import QDesktopServices, QImage
-from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from imagesSearchTool import appConfig
 from imagesSearchTool.models.searchOutcome import SearchOutcome
@@ -46,15 +49,19 @@ class SearchResultsView(ReportingView):
         self.summaryLabel = QLabel(noSearchYet)
         self.summaryLabel.setObjectName("summaryLabel")
         self.summaryLabel.setWordWrap(True)
+        self.summaryLabel.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
         self.filmStrip = FilmStrip(appConfig.filmStripMinThumbnail, appConfig.thumbnailLoadSize)
         self.filmStrip.setObjectName("filmStrip")
         self.filmStrip.imageActivated.connect(self.openImage)
         self.filmStrip.hide()
 
-        layout = QVBoxLayout(self)
-        layout.addWidget(self.summaryLabel)
+        summaryColumn = QVBoxLayout()
+        summaryColumn.addWidget(self.summaryLabel)
+        summaryColumn.addStretch()
+
+        layout = QHBoxLayout(self)
         layout.addWidget(self.filmStrip)
-        layout.addStretch()
+        layout.addLayout(summaryColumn, 1)
 
     # ------------------------------------------------------------ search --
 

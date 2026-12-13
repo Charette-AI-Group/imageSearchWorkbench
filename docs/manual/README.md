@@ -40,11 +40,13 @@ Everything on this tab is remembered when you close the app.
 
 ### Search Results
 
-Shows what the last search asked for and a film strip of the images it found, in folder order.
+Shows a film strip of the images the last search found, in folder order, down the left side of
+the tab, with what the search asked for beside it.
 
-- **The strip sizes itself.** The thumbnails share the width of the window, so a few images
-  show large and many show smaller. Once they would get too small to recognise, they stop
-  shrinking and a scroll bar appears under the strip instead. Widening the window enlarges them.
+- **The strip sizes itself.** It runs the full height of the tab, and the thumbnails share that
+  height, so a few images show large and many show smaller. Once they would get too small to
+  recognise, they stop shrinking and a scroll bar appears beside the strip instead. Making the
+  window taller, or maximising it, enlarges them and fits more in before it scrolls.
 - **Hover** over an image to see its full path.
 - **Double-click** an image, or select it and press Enter, to open it in the program Windows
   uses for that kind of file. Set that program in Windows Settings > Apps > Default apps.
