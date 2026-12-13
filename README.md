@@ -43,6 +43,8 @@ ruff check src tests
 | UI | `src/imageSearchWorkbench/ui/` | Widgets and dialogs only |
 | Services | `src/imageSearchWorkbench/services/` | Business logic (no Qt widgets) |
 | Models | `src/imageSearchWorkbench/models/` | Plain Python data types |
+| Resources | `src/imageSearchWorkbench/resources/` | The app icon (`.ico`, `.png`), drawn by `tools/makeIcons.py` |
+| Tools | `tools/` | Developer scripts, not part of the app |
 
 See `AGENTS.md` for architecture and naming conventions (for you and AI agents).
 
@@ -89,6 +91,27 @@ in the palette's highlight colour, and opens into its page.
 file-modified date today. File Name Contains takes `*`, `?` and `;` alternatives;
 `fileNamePatternService` turns them into regular expressions, everything else literal. Criteria it cannot apply yet are listed in
 `notAppliedYet`; take a criterion off that list when its engine lands.
+
+## App icon
+
+The icon is the app in one picture: a photograph, a sun over two hills, with a magnifying glass
+over it that shows the far hill's peak larger inside the lens. It sits on a warm sunset-orange
+tile, so it is not mistaken for the group's indigo apps or the blue-teal Active Control Beam &
+Plate. It is drawn in code, the way 26activeControlBeam&Plate's is: `tools/makeIcons.py` paints
+it separately at each size from 16 to 256 px - small sizes drop the close-up in the lens and the
+photograph's shadow, and thicken the strokes, rather than shrinking them to mush - and packs them
+into `src/imageSearchWorkbench/resources/imageSearchWorkbench.ico`, with a 1024 px PNG beside it.
+
+Startup (`main.setAppIdentity`) sets it on every window and gives the app its own Windows taskbar
+ID, `Charette-AI-Group.ImageSearchWorkbench`, so a window started by `pythonw.exe` (as
+`runApp.cmd` does) is not filed under Python with Python's icon. To redraw it after changing the
+design:
+
+```powershell
+.venv\Scripts\python.exe tools/makeIcons.py
+```
+
+A test fails if the drawing was changed and the icon not redrawn.
 
 ## Adding a search option
 
