@@ -92,6 +92,7 @@ class FolderSection(SearchSection):
         self.removeMissingButton.clicked.connect(self.removeMissing)
         self.clearFoldersButton = QPushButton("Clear All")
         self.clearFoldersButton.clicked.connect(self.clearFolders)
+        self.folderList.keepSelectionFor(self.removeFolderButton)
 
         buttons = QVBoxLayout()
         for button in (self.addFolderButton, self.removeFolderButton,
@@ -222,6 +223,8 @@ class FolderSection(SearchSection):
         for item in doomed:
             self.missing.discard(item.text(folderColumn))
             self.folderList.takeRow(self.folderList.row(item))
+        if doomed:
+            self.folderList.unselectAll()  # no frame left on whichever row moved up
         self.updateButtons()
         if doomed:
             self.foldersChanged.emit()

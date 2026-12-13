@@ -5,7 +5,7 @@ from __future__ import annotations
 import datetime
 
 import pytest
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QPoint, Qt
 from searchFixtures import everythingSet
 
 from imageSearchWorkbench.models.searchParameters import (
@@ -537,3 +537,81 @@ def testSavedFoldersAreCountedWhenShown(qtbot, tmp_path) -> None:
     view.folderSection.loadFrom(parameters)
 
     countShown(qtbot, view.folderSection, tmp_path, "1 png")
+
+
+# ------------------------------------------------- selecting folders --
+
+
+def shownWithFolders(qtbot, tmp_path):
+    folders = [tmp_path / name for name in ("1999", "2001", "2002")]
+    view = makeView(qtbot)
+    view.show()
+    qtbot.waitExposed(view)
+    section = view.folderSection
+    section.addFolders(folders)
+    table = section.folderList
+    qtbot.waitUntil(lambda: table.visualItemRect(table.item(2)).isValid(), timeout=2000)
+    return view, section, table, folders
+
+
+def clickRow(qtbot, table, row: int, modifier=Qt.KeyboardModifier.NoModifier) -> None:
+    qtbot.mouseClick(table.viewport(), Qt.MouseButton.LeftButton, modifier,
+                     table.visualItemRect(table.item(row)).center())
+
+
+def nothingSelected(section) -> bool:
+    table = section.folderList
+    return (not table.selectedItems() and table.currentItem() is None
+            and not section.removeFolderButton.isEnabled())
+
+
+def testClickingEmptySpaceInTheListUnselectsAndLeavesNoFrame(qtbot, tmp_path) -> None:
+    _view, section, table, _folders = shownWithFolders(qtbot, tmp_path)
+    clickRow(qtbot, table, 1)
+    assert section.removeFolderButton.isEnabled()
+
+    below = table.viewport().rect().bottomLeft() + QPoint(20, -5)
+    qtbot.mouseClick(table.viewport(), Qt.MouseButton.LeftButton, pos=below)
+
+    assert nothingSelected(section)
+
+
+def testClickingOutsideTheListUnselects(qtbot, tmp_path) -> None:
+    _view, section, table, _folders = shownWithFolders(qtbot, tmp_path)
+    clickRow(qtbot, table, 0)
+    clickRow(qtbot, table, 2, Qt.KeyboardModifier.ShiftModifier)
+    assert len(table.selectedItems()) == 3
+
+    qtbot.mouseClick(section.extensionsEdit, Qt.MouseButton.LeftButton)
+
+    assert nothingSelected(section)
+
+
+def testClickingRemoveSelectedStillRemovesTheSelection(qtbot, tmp_path) -> None:
+    _view, section, table, folders = shownWithFolders(qtbot, tmp_path)
+    clickRow(qtbot, table, 1)
+
+    qtbot.mouseClick(section.removeFolderButton, Qt.MouseButton.LeftButton)
+
+    assert section.folders() == [folders[0], folders[2]]
+    assert nothingSelected(section)  # no frame left on the row that moved up
+
+
+def testClicksAreOnlyWatchedWhileSomethingIsSelected(qtbot, tmp_path) -> None:
+    _view, section, table, _folders = shownWithFolders(qtbot, tmp_path)
+    assert not table.watching
+    clickRow(qtbot, table, 1)
+    assert table.watching
+
+    qtbot.mouseClick(section.extensionsEdit, Qt.MouseButton.LeftButton)
+
+    assert not table.watching
+
+
+def testClickingTheHeaderKeepsTheSelection(qtbot, tmp_path) -> None:
+    _view, section, table, _folders = shownWithFolders(qtbot, tmp_path)
+    clickRow(qtbot, table, 1)
+
+    qtbot.mouseClick(table.header().viewport(), Qt.MouseButton.LeftButton, pos=QPoint(10, 5))
+
+    assert len(table.selectedItems()) == 1
