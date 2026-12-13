@@ -5,7 +5,7 @@ Desktop tool for custom image search
 ## One-time setup
 
 ```powershell
-cd W:\projects\26qtAppTemplate
+cd W:\projects\26imagesSearchTool
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -e ".[dev]"
@@ -14,7 +14,7 @@ pip install -e ".[dev]"
 ## Daily workflow
 
 ```powershell
-cd W:\projects\26qtAppTemplate
+cd W:\projects\26imagesSearchTool
 .\.venv\Scripts\Activate.ps1
 images-search-tool
 ```
