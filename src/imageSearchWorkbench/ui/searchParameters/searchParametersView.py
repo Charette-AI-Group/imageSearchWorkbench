@@ -119,8 +119,9 @@ class SearchParametersView(ReportingView):
             self.folderCheckWorker = None
 
     def shutDown(self, waitMilliseconds: int) -> None:
-        """Called as the app closes: keep the form, and let a check in flight end."""
+        """Called as the app closes: keep the form, and let a check or count in flight end."""
         self.saveParameters()
+        self.folderSection.shutDown(waitMilliseconds)
         if self.folderCheckWorker is not None:
             # A thread running into interpreter shutdown turns a clean exit into a crash.
             self.folderCheckWorker.wait(waitMilliseconds)

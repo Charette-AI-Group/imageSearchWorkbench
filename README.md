@@ -58,7 +58,11 @@ in the palette's highlight colour, and opens into its page.
   are picked with `ui/dialogs/folderPicker.py`, which takes several at once (Ctrl-click,
   Shift-click). On Windows it opens the system's own folder dialog through COM (`ctypes`),
   since Qt's native folder dialog returns only one folder; elsewhere, or if that fails, it
-  uses Qt's own dialog with extended selection.
+  uses Qt's own dialog with extended selection. The folders are listed in a two-column
+  `FolderTable` (`ui/searchParameters/folderTable.py`) whose Images Found column comes from
+  `services/folderCountService.py`: `FolderCounter` counts each folder's files by type on
+  a `FolderCountWorker` thread, and keeps the counts for the current File Types and
+  Include Subfolders.
 - **Search Results** (`ui/searchResults/searchResultsView.py`): runs the search on a
   thread (`services/searchWorkers.py`, `services/imageSearchService.py`) and shows the
   matches in a film strip (`ui/widgets/filmStrip.py`). `appConfig.filmStripOrientation`
@@ -66,8 +70,10 @@ in the palette's highlight colour, and opens into its page.
   the panel's full width, scrolling down; `"horizontal"` puts the summary on the left of a
   row of count-sized thumbnails. Either way the strip asks for the pictures it is showing
   (`thumbnailsWanted`) and `ThumbnailLoader` reads them on its own thread; pictures far off
-  screen are released, within `thumbnailMemoryMegabytes`. Double-clicking opens an image in
-  the system's default viewer.
+  screen are released, within `thumbnailMemoryMegabytes`. The scroll bar's arrow and page
+  steps are snapped to the start of an image (`FilmStrip.onScrollAction`, `snappedStep`);
+  the wheel and slider drags stay per-pixel. Double-clicking opens an image in the
+  system's default viewer.
 
 `imageSearchService` applies the folders, file types, File Name Contains and the
 file-modified date today. Criteria it cannot apply yet are listed in

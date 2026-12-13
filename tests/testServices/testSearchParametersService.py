@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import datetime
 import json
+from pathlib import Path
 
 from searchFixtures import everythingSet, withFolder
 
@@ -78,6 +79,23 @@ def testADisabledCriterionIsNotChecked(tmp_path) -> None:
     parameters.textSearch.query = ""
     parameters.similarity.mode = SimilarityMode.similarTo
     assert service.problemsWith(parameters) == []
+
+
+def testFoldersAreListedInPathOrder() -> None:
+    archives = Path("D:/OneDrive/pictures/Archives")
+    years = [archives / year for year in ("2000", "2004", "2001", "2002", "2003")]
+    assert service.sortFolders(years) == [archives / str(year) for year in range(2000, 2005)]
+
+
+def testFolderNumbersCountAsNumbers() -> None:
+    folders = [Path("D:/scans/Box 10"), Path("D:/scans/Box 2"), Path("D:/scans/Box 1")]
+    assert [folder.name for folder in service.sortFolders(folders)] == ["Box 1", "Box 2", "Box 10"]
+
+
+def testFolderCaseIsIgnoredAndSubfoldersFollowTheirFolder() -> None:
+    folders = [Path("D:/photos-old"), Path("d:/Photos/trips"), Path("D:/photos")]
+    assert service.sortFolders(folders) == [
+        Path("D:/photos"), Path("d:/Photos/trips"), Path("D:/photos-old")]
 
 
 def testExtensionsAreCleanedUp() -> None:

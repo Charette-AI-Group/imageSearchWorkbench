@@ -6,13 +6,14 @@ from pathlib import Path
 
 from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QColor, QImage
-from PySide6.QtWidgets import QListView, QStyle
+from PySide6.QtWidgets import QAbstractSlider, QListView, QStyle
 
 from imageSearchWorkbench.ui.widgets.filmStrip import (
     FilmStrip,
     cellPadding,
     feedTileSize,
     fitTile,
+    snappedStep,
     thumbnailSize,
 )
 
@@ -204,6 +205,82 @@ def testFarAwayPicturesAreLetGoToBoundMemory(qtbot) -> None:
 
     assert 0 not in strip.loaded and 39 in strip.loaded
     assert showsPlaceholder(strip, 0)
+
+
+# ---------------------------------------------------------- stepping --
+
+
+def testAStepForwardGoesToTheStartOfTheNextImage() -> None:
+    assert snappedStep(0, 500, 1, True, 10_000) == 500
+    assert snappedStep(730, 500, 1, True, 10_000) == 1000  # from part-way into one
+
+
+def testAStepBackFromPartWayGoesToThatImagesStartFirst() -> None:
+    assert snappedStep(730, 500, 1, False, 10_000) == 500
+    assert snappedStep(500, 500, 1, False, 10_000) == 0
+    assert snappedStep(0, 500, 1, False, 10_000) == 0
+
+
+def testAPageStepsOverEveryWholeImageOnScreen() -> None:
+    """Three images on screen: a page shows the next three, starting with the first not shown."""
+    assert snappedStep(400, 200, 3, True, 10_000) == 1000
+    assert snappedStep(500, 200, 3, True, 10_000) == 1000  # part-way into the image at 400
+    assert snappedStep(1000, 200, 3, False, 10_000) == 400
+
+
+def testAStepStopsAtTheEndOfTheScrollRange() -> None:
+    """The last image starts past where the strip can scroll to; the end is as far as it goes."""
+    assert snappedStep(9800, 500, 1, True, 9900) == 9900
+    assert snappedStep(9900, 500, 1, False, 9900) == 9500
+
+
+def scrollBarReady(qtbot, strip: FilmStrip):
+    bar = strip.verticalScrollBar()
+    qtbot.waitUntil(lambda: bar.maximum() > 0, timeout=2000)
+    return bar
+
+
+def testTheScrollBarArrowsMoveOneWholeImage(qtbot) -> None:
+    strip = makeStrip(qtbot, 40)
+    bar, step = scrollBarReady(qtbot, strip), strip.gridSize().height()
+
+    bar.triggerAction(QAbstractSlider.SliderAction.SliderSingleStepAdd)
+    assert bar.value() == step
+    bar.triggerAction(QAbstractSlider.SliderAction.SliderSingleStepAdd)
+    assert bar.value() == 2 * step
+    bar.triggerAction(QAbstractSlider.SliderAction.SliderSingleStepSub)
+    assert bar.value() == step
+
+
+def testThePageClicksLandOnTheStartOfAnImage(qtbot) -> None:
+    strip = makeStrip(qtbot, 40)
+    bar, step = scrollBarReady(qtbot, strip), strip.gridSize().height()
+    bar.setValue(step // 3)  # scrolled part-way by the wheel
+
+    bar.triggerAction(QAbstractSlider.SliderAction.SliderPageStepAdd)
+    assert bar.value() % step == 0 and bar.value() > step // 3
+    bar.triggerAction(QAbstractSlider.SliderAction.SliderPageStepSub)
+    assert bar.value() == 0
+
+
+def testTheWheelAndTheSliderStillScrollSmoothly(qtbot) -> None:
+    strip = makeStrip(qtbot, 40)
+    bar = scrollBarReady(qtbot, strip)
+
+    bar.setSliderPosition(37)  # what dragging the slider does
+    bar.triggerAction(QAbstractSlider.SliderAction.SliderMove)
+
+    assert bar.value() == 37
+
+
+def testARowsArrowsMoveOneThumbnail(qtbot) -> None:
+    row = makeStrip(qtbot, 60, size=(1000, 300), orientation=horizontal)
+    bar = row.horizontalScrollBar()
+    qtbot.waitUntil(lambda: bar.maximum() > 0, timeout=2000)
+
+    bar.triggerAction(QAbstractSlider.SliderAction.SliderSingleStepAdd)
+
+    assert bar.value() == row.gridSize().width()
 
 
 # -------------------------------------------------------------- items --

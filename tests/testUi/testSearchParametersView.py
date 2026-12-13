@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import datetime
 
+import pytest
 from PySide6.QtCore import Qt
 from searchFixtures import everythingSet
 
@@ -16,10 +17,21 @@ from imageSearchWorkbench.services import searchParametersService
 from imageSearchWorkbench.ui.searchParameters.searchParametersView import SearchParametersView
 from imageSearchWorkbench.ui.searchParameters.searchSection import SearchSection
 
+madeViews: list[SearchParametersView] = []
+
+
+@pytest.fixture(autouse=True)
+def shutDownViews():
+    """Each view counts its folders on a thread; end those as the window does on close."""
+    yield
+    while madeViews:
+        madeViews.pop().shutDown(5000)
+
 
 def makeView(qtbot) -> SearchParametersView:
     view = SearchParametersView()
     qtbot.addWidget(view)
+    madeViews.append(view)
     return view
 
 
@@ -65,7 +77,7 @@ def testRemoveSelectedNeedsASelection(qtbot, tmp_path) -> None:
     section.addFolders([tmp_path / "a", tmp_path / "b"])
     assert not section.removeFolderButton.isEnabled()
 
-    section.folderList.setCurrentRow(0)
+    section.folderList.setCurrentItem(section.folderList.item(0))
     section.removeFolderButton.click()
 
     assert section.folders() == [tmp_path / "b"]
@@ -150,8 +162,8 @@ def testMissingFoldersAreMarkedAndCanBeRemovedTogether(qtbot, tmp_path) -> None:
 
     assert section.missingFolders() == [gone]
     marked = section.folderList.item(1)
-    assert marked.font().italic() and "not found" in marked.toolTip()
-    assert not section.folderList.item(0).font().italic()
+    assert marked.font(0).italic() and "not found" in marked.toolTip(0)
+    assert not section.folderList.item(0).font(0).italic()
     assert section.removeMissingButton.isEnabled()
 
     section.removeMissingButton.click()
@@ -323,14 +335,14 @@ def testAMissingFolderOpensTheDialogAtItsNearestParentAndLosesItsMark(
     assert section.folders() == [found]
     assert section.missingFolders() == []
     item = section.folderList.item(0)
-    assert not item.font().italic() and "Double-click to change" in item.toolTip()
+    assert not item.font(0).italic() and "Double-click to change" in item.toolTip(0)
     assert not section.removeMissingButton.isEnabled()
 
 
 def testEveryFolderSaysItCanBeChanged(qtbot, tmp_path) -> None:
     view = makeView(qtbot)
     view.folderSection.addFolders([tmp_path])
-    assert "Double-click" in view.folderSection.folderList.item(0).toolTip()
+    assert "Double-click" in view.folderSection.folderList.item(0).toolTip(0)
 
 
 def testAddFoldersAddsEveryFolderPicked(qtbot, tmp_path, monkeypatch) -> None:
@@ -384,3 +396,144 @@ def testPickedFoldersAlreadyListedAreNotListedTwice(qtbot, tmp_path, monkeypatch
     section.onFolderActivated(section.folderList.item(2))
 
     assert section.folders() == [a, b, d]
+
+
+def testFoldersAddedLaterGoInPathOrder(qtbot, tmp_path, monkeypatch) -> None:
+    """Archives 2000 and 2004 listed, then 2001 to 2003 picked: they go between."""
+    years = {year: tmp_path / "Archives" / str(year) for year in range(2000, 2005)}
+    view = makeView(qtbot)
+    section = view.folderSection
+    section.addFolders([years[2000], years[2004]])
+    answerTheFolderDialogWith(monkeypatch, section, [years[2001], years[2002], years[2003]])
+
+    section.addFolderButton.click()
+
+    assert section.folders() == list(years.values())
+    assert searchParametersService.loadParameters().folder.folders == list(years.values())
+
+
+def testAChangedFolderMovesToItsPlaceInOrder(qtbot, tmp_path, monkeypatch) -> None:
+    a, m, z, b = (tmp_path / name for name in "amzb")
+    view = makeView(qtbot)
+    section = view.folderSection
+    section.addFolders([a, m, z])
+    answerTheFolderDialogWith(monkeypatch, section, [b])
+
+    section.onFolderActivated(section.folderList.item(2))
+
+    assert section.folders() == [a, b, m]
+
+
+def testSortingKeepsTheSelectionAndTheMissingMarks(qtbot, tmp_path) -> None:
+    early, late, gone = tmp_path / "2000", tmp_path / "2004", tmp_path / "2003"
+    view = makeView(qtbot)
+    section = view.folderSection
+    section.addFolders([early, late, gone])
+    section.markMissing([gone])
+    section.folderList.item(2).setSelected(True)  # 2004
+
+    section.addFolders([tmp_path / "2001"])
+
+    assert [item.text(0) for item in section.folderList.selectedItems()] == [str(late)]
+    assert section.removeFolderButton.isEnabled()
+    item = section.folderList.item(2)
+    assert item.text(0) == str(gone) and item.font(0).italic()
+    assert section.missingFolders() == [gone]
+
+
+def testSavedFoldersAreShownInPathOrder(qtbot, tmp_path) -> None:
+    parameters = SearchParameters()
+    parameters.folder.folders = [tmp_path / "b", tmp_path / "a"]
+    view = makeView(qtbot)
+
+    view.folderSection.loadFrom(parameters)
+
+    assert view.folderSection.folders() == [tmp_path / "a", tmp_path / "b"]
+
+
+# ------------------------------------------------------- Images Found --
+
+
+def touch(folder, *names: str) -> None:
+    for name in names:
+        path = folder / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"")
+
+
+def countShown(qtbot, section, folder, expected: str) -> None:
+    qtbot.waitUntil(lambda: section.countFor(folder) == expected, timeout=5000)
+
+
+def testTheFolderListHasAnImagesFoundColumn(qtbot) -> None:
+    table = makeView(qtbot).folderSection.folderList
+    header = table.headerItem()
+    assert [header.text(0), header.text(1)] == ["Folder", "Images Found"]
+    assert table.textElideMode() == Qt.TextElideMode.ElideMiddle  # both ends of a long path
+
+
+def testEachFolderShowsItsImageFilesByType(qtbot, tmp_path) -> None:
+    touch(tmp_path, "a.jpg", "b.jpg", "c.png", "notes.txt")
+    view = makeView(qtbot)
+    section = view.folderSection
+    section.extensionsEdit.setText("jpg, png")
+
+    section.addFolders([tmp_path])
+
+    assert section.countFor(tmp_path) == "Counting..."  # until the count comes back
+    countShown(qtbot, section, tmp_path, "2 jpg, 1 png")
+    tip = section.folderList.item(0).toolTip(1)
+    assert tip.startswith("3 image files in this folder and its subfolders")
+
+
+def testIncludeSubfoldersCountsAgain(qtbot, tmp_path) -> None:
+    touch(tmp_path, "top.jpg", "1991/beach.jpg")
+    view = makeView(qtbot)
+    section = view.folderSection
+    section.subfoldersCheck.setChecked(True)
+    section.addFolders([tmp_path])
+    countShown(qtbot, section, tmp_path, "2 jpg")
+
+    section.subfoldersCheck.setChecked(False)
+
+    countShown(qtbot, section, tmp_path, "1 jpg")
+
+
+def testChangingFileTypesCountsAgainOnceTypingPauses(qtbot, tmp_path) -> None:
+    touch(tmp_path, "a.jpg", "b.tif")
+    view = makeView(qtbot)
+    section = view.folderSection
+    section.extensionsEdit.setText("jpg")
+    section.addFolders([tmp_path])
+    countShown(qtbot, section, tmp_path, "1 jpg")
+
+    section.extensionsEdit.setText("jpg, tif")
+
+    assert section.countFor(tmp_path) == "1 jpg"  # not mid-word
+    countShown(qtbot, section, tmp_path, "1 jpg, 1 tif")
+
+
+def testAFolderThatIsNotThereSaysSo(qtbot, tmp_path) -> None:
+    view = makeView(qtbot)
+    section = view.folderSection
+    section.addFolders([tmp_path / "unplugged"])
+    countShown(qtbot, section, tmp_path / "unplugged", "Not found")
+
+
+def testAFolderWithoutImagesSaysNone(qtbot, tmp_path) -> None:
+    touch(tmp_path, "notes.txt")
+    view = makeView(qtbot)
+    view.folderSection.addFolders([tmp_path])
+    countShown(qtbot, view.folderSection, tmp_path, "None")
+
+
+def testSavedFoldersAreCountedWhenShown(qtbot, tmp_path) -> None:
+    touch(tmp_path, "a.png")
+    parameters = SearchParameters()
+    parameters.folder.folders = [tmp_path]
+    parameters.folder.extensions = ("png",)
+    view = makeView(qtbot)
+
+    view.folderSection.loadFrom(parameters)
+
+    countShown(qtbot, view.folderSection, tmp_path, "1 png")

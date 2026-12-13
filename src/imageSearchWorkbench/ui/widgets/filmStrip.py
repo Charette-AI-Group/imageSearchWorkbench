@@ -13,6 +13,10 @@ showing or about to (`thumbnailsWanted`), and at what size; whoever reads them
 hands each back through `setThumbnail`. Rows scrolled far away give their
 picture up again, so memory stays bounded however many images there are.
 
+The scroll bar's arrows and page clicks land on the start of an image: an
+arrow moves one image on or back, a page as many whole images as fit on
+screen. The mouse wheel and dragging the slider still scroll smoothly.
+
 Double-clicking an image (or pressing Enter on it) emits `imageActivated`
 with its path; the strip does not decide what opening means.
 """
@@ -26,6 +30,7 @@ from PySide6.QtCore import QModelIndex, QPersistentModelIndex, QRect, QSize, Qt,
 from PySide6.QtGui import QIcon, QImage, QPainter, QPalette, QPixmap, QResizeEvent
 from PySide6.QtWidgets import (
     QAbstractItemView,
+    QAbstractSlider,
     QListView,
     QListWidget,
     QListWidgetItem,
@@ -68,6 +73,19 @@ def feedTileSize(viewWidth: int, viewHeight: int, labelHeight: int, minimum: int
     room = viewHeight - labelHeight - cellPadding
     height = max(minimum, min(round(width * feedAspect), room))
     return QSize(width, height)
+
+
+def snappedStep(value: int, step: int, cells: int, forward: bool, maximum: int) -> int:
+    """Where a scroll step from `value` lands: the start of a cell, `cells` cells on.
+
+    Cells are `step` long and start at multiples of it. Going back from part-way
+    into a cell first reaches that cell's own start. The end of the scroll
+    range may come before the last cell's start; the step stops there.
+    """
+    if step <= 0:
+        return value
+    first = value // step + cells if forward else math.ceil(value / step) - cells
+    return max(0, min(maximum, first * step))
 
 
 def fitTile(image: QImage, width: int, height: int) -> QPixmap:
@@ -162,6 +180,7 @@ class FilmStrip(QListWidget):
         self.placeholder = self.style().standardIcon(QStyle.StandardPixmap.SP_FileIcon)
         self.itemActivated.connect(self.onItemActivated)
         self.alongScrollBar().valueChanged.connect(self.requestVisibleThumbnails)
+        self.alongScrollBar().actionTriggered.connect(self.onScrollAction)
         self.fitThumbnails()
 
     def setupDirection(self) -> None:
@@ -285,13 +304,37 @@ class FilmStrip(QListWidget):
         super().resizeEvent(event)
         self.fitThumbnails()
 
+    # --------------------------------------------------------- scrolling --
+
+    def cellStep(self) -> int:
+        """How far apart the images are along the strip."""
+        return self.gridSize().height() if self.isVertical() else self.gridSize().width()
+
+    def onScrollAction(self, action: int) -> None:
+        """Land the scroll bar's arrow and page steps on the start of an image.
+
+        Runs before the step is applied, so the position set here is the one
+        the strip moves to. Other actions (dragging, the wheel) are left alone.
+        """
+        bar, step = self.alongScrollBar(), self.cellStep()
+        perPage = max(1, self.availableLength() // max(1, step))
+        moves = {QAbstractSlider.SliderAction.SliderSingleStepAdd: (1, True),
+                 QAbstractSlider.SliderAction.SliderSingleStepSub: (1, False),
+                 QAbstractSlider.SliderAction.SliderPageStepAdd: (perPage, True),
+                 QAbstractSlider.SliderAction.SliderPageStepSub: (perPage, False)}
+        for kind, (cells, forward) in moves.items():
+            if action == kind.value:
+                bar.setSliderPosition(
+                    snappedStep(bar.value(), step, cells, forward, bar.maximum()))
+                return
+
     # --------------------------------------------------- reading on demand --
 
     def visibleRows(self) -> range:
         """The rows on screen now, worked out from the scroll position."""
         if not self.count() or self.tile.isEmpty():
             return range(0)
-        step = self.gridSize().height() if self.isVertical() else self.gridSize().width()
+        step = self.cellStep()
         first = self.alongScrollBar().value() // max(1, step)
         shown = math.ceil(self.availableLength() / max(1, step)) + 1
         return range(first, min(self.count(), first + shown))

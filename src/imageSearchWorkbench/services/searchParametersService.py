@@ -10,6 +10,7 @@ import dataclasses
 import datetime
 import json
 import logging
+import re
 from pathlib import Path
 from typing import Any
 
@@ -74,6 +75,21 @@ def parseExtensions(text: str) -> tuple[str, ...]:
     """'JPG, .png;tif' -> ('jpg', 'png', 'tif'), duplicates dropped, order kept."""
     cleaned = (part.strip().lstrip(".").lower() for part in text.replace(";", ",").split(","))
     return tuple(dict.fromkeys(part for part in cleaned if part))
+
+
+def folderSortKey(folder: Path) -> tuple[tuple[object, ...], ...]:
+    """The order search folders are listed in: by path, as people read it.
+
+    Compared folder by folder, so a folder comes just before its subfolders;
+    case is ignored, and numbers count as numbers, so 2 comes before 10.
+    """
+    return tuple(tuple(int(piece) if piece.isdigit() else piece
+                       for piece in re.split(r"(\d+)", part.casefold()))
+                 for part in folder.parts)
+
+
+def sortFolders(folders: list[Path]) -> list[Path]:
+    return sorted(folders, key=folderSortKey)
 
 
 def describe(parameters: SearchParameters) -> list[str]:
