@@ -81,7 +81,8 @@ in the palette's highlight colour, and opens into its page.
   background and reports a refusal in a dialog.
 
 `imageSearchService` applies the folders, file types, File Name Contains and the
-file-modified date today. Criteria it cannot apply yet are listed in
+file-modified date today. File Name Contains takes `*`, `?` and `;` alternatives;
+`fileNamePatternService` turns them into regular expressions, everything else literal. Criteria it cannot apply yet are listed in
 `notAppliedYet`; take a criterion off that list when its engine lands.
 
 ## Adding a search option

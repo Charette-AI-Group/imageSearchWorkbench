@@ -26,6 +26,7 @@ from imageSearchWorkbench.models.searchParameters import (
     TextSearchCriteria,
 )
 from imageSearchWorkbench.services import settingsService
+from imageSearchWorkbench.services.fileNamePatternService import describeFileNameText
 
 logger = logging.getLogger(__name__)
 
@@ -111,8 +112,8 @@ def describe(parameters: SearchParameters) -> list[str]:
             lines.append(f"Camera make contains \"{dateExif.cameraMake}\"")
         if dateExif.cameraModel:
             lines.append(f"Camera model contains \"{dateExif.cameraModel}\"")
-        if dateExif.fileNameText:
-            lines.append(f"File name contains \"{dateExif.fileNameText}\"")
+        if describeFileNameText(dateExif.fileNameText):
+            lines.append(describeFileNameText(dateExif.fileNameText))
         if dateExif.requireGps:
             lines.append("Only images with a GPS location")
     similarity = parameters.similarity
@@ -130,14 +131,6 @@ def describe(parameters: SearchParameters) -> list[str]:
             f"best {text.maxResults} matches"
         )
     return lines
-
-
-def fileNameMatches(fileName: str, text: str) -> bool:
-    """Whether `fileName` contains `text`, case ignored; an empty `text` matches anything.
-
-    A whole name ("IMG_2041.jpg") and a part of one ("2041", "img_") both work.
-    """
-    return text.strip().casefold() in fileName.casefold()
 
 
 def modelNameOf(text: TextSearchCriteria) -> str:

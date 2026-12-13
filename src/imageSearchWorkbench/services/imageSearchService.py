@@ -22,7 +22,7 @@ from pathlib import Path
 from imageSearchWorkbench import appConfig
 from imageSearchWorkbench.models.searchOutcome import SearchOutcome
 from imageSearchWorkbench.models.searchParameters import DateSource, SearchParameters
-from imageSearchWorkbench.services.searchParametersService import fileNameMatches
+from imageSearchWorkbench.services.fileNamePatternService import fileNameMatches
 
 logger = logging.getLogger(__name__)
 

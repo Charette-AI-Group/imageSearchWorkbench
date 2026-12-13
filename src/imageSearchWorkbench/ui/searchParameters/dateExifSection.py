@@ -55,10 +55,14 @@ class DateExifSection(SearchSection):
         self.fileNameEdit = QLineEdit()
         self.fileNameEdit.setObjectName("fileNameEdit")
         self.fileNameEdit.setPlaceholderText(
-            "Any (a whole name, e.g. IMG_2041.jpg, or part of one, e.g. 2041)"
+            "Any (e.g. 2041, IMG_20?1, Louise*Francois, Andy;Andie)"
         )
         self.fileNameEdit.setToolTip(
-            "Keep images whose file name contains this text. Upper and lower case are the same."
+            "Keep images whose file name contains this text, anywhere in the name.\n"
+            "Upper and lower case are the same.\n\n"
+            "*  stands for any characters, or none: Louise*Francois\n"
+            "?  stands for exactly one character: Gr?y finds Gray and Grey\n"
+            ";  separates alternatives: Andy;Andie finds either"
         )
         self.fileNameEdit.setClearButtonEnabled(True)
         self.requireGpsCheck = QCheckBox("Only Images with a GPS Location")

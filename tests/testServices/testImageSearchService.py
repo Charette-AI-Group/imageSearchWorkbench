@@ -68,6 +68,20 @@ def testFileNameContainsAppliesWhenItsSectionIsOn(tmp_path) -> None:
     assert search.findImages(parameters).images == [wanted]
 
 
+def testFileNameContainsTakesWildcardsAndAlternatives(tmp_path) -> None:
+    andy = touch(tmp_path / "Andy at the lake.jpg")
+    andie = touch(tmp_path / "andie 2004.jpg")
+    both = touch(tmp_path / "Louise and Francois.jpg")
+    touch(tmp_path / "Francois and Louise.jpg")
+    parameters = withFolder(tmp_path)
+    parameters.dateExif.enabled = True
+
+    parameters.dateExif.fileNameText = "Andy;Andie"
+    assert search.findImages(parameters).images == [andie, andy]  # in name order
+    parameters.dateExif.fileNameText = "Louise*Francois"
+    assert search.findImages(parameters).images == [both]
+
+
 def testTheModifiedDateRangeIsInclusive(tmp_path) -> None:
     first = touch(tmp_path / "first.jpg", datetime.date(2026, 3, 1))
     last = touch(tmp_path / "last.jpg", datetime.date(2026, 3, 31))
