@@ -167,7 +167,15 @@ manual (at that anchor) when `appConfig.manualUrl` is set and answers; otherwise
 copy on this disk in `ui/dialogs/manualViewer.py`, rendered from its Markdown and scrolled to
 the heading. It is not handed to Windows: the program `.md` files open with may show the raw
 markup, and cannot be sent to a heading. The **Details** link under File Name Contains is the
-first view to ask for a section. Tests check that the manual has
+first view to ask for a section.
+
+The viewer reads at `appConfig.manualTextSize` (13 pt, against the app's 9 pt), with lines
+spaced at 125 %. **Smaller Text** / **Larger Text** (Ctrl+- / Ctrl++, Ctrl+wheel) change it by a
+point within `manualTextSizeRange`, keeping the block at the top of the view there, and
+`services/manualTextSize.py` remembers the choice under `manual/textSize`. Two orderings
+matter when it changes: the symbols' emphasis is applied before the font, and the whole document
+is laid out before scrolling; otherwise Qt's scroll range is still the smaller text's, and the
+view stops short of the reader's place. Tests check that the manual has
 the section each link names, and that every `#section` link inside the manual leads to a
 heading.
 

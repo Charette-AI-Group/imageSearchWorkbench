@@ -19,6 +19,11 @@ Contains**, opens it at the part that explains that control. Links within the ma
 the part they name. Keep the manual open while you work; asking for it again brings the same
 window forward.
 
+To make the manual's text larger or smaller, use **Larger Text** and **Smaller Text** at the top
+of its window, or hold Ctrl and press + or -, or turn the mouse wheel. **Normal Size** (Ctrl+0)
+goes back to the usual size. The page you are reading stays in view, and the size you choose is
+kept for next time.
+
 ## The two tabs
 
 The tab you are on is shown in bold, with a coloured bar along its top.

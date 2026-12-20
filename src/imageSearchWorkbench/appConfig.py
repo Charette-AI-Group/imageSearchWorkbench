@@ -53,6 +53,11 @@ manualPath = projectRoot / "docs" / "manual" / "README.md"
 manualUrl = ""
 # How long to wait for the published copy before falling back to the local one.
 manualTimeoutSeconds = 3.0
+# The manual's text size in points, when it is shown by the app. The app's own
+# 9 pt is fine for labels but small for reading pages of it, so it starts
+# larger; the reader can change it, and the size chosen is remembered.
+manualTextSize = 13
+manualTextSizeRange = (9, 28)
 
 appDataDir = Path(os.environ.get("APPDATA", str(Path.home()))) / appName
 settingsFile = appDataDir / "settings.ini"
