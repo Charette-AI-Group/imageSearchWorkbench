@@ -615,3 +615,42 @@ def testClickingTheHeaderKeepsTheSelection(qtbot, tmp_path) -> None:
     qtbot.mouseClick(table.header().viewport(), Qt.MouseButton.LeftButton, pos=QPoint(10, 5))
 
     assert len(table.selectedItems()) == 1
+
+
+# ---------------------------------------------- folders changed --
+
+
+def testEveryChangeToTheFoldersSaysWhatTheyAreNow(qtbot, tmp_path) -> None:
+    view = makeView(qtbot)
+    section = view.folderSection
+    said: list[list] = []
+    view.searchFoldersChanged.connect(said.append)
+
+    section.addFolders([tmp_path / "a", tmp_path / "b"])
+    section.folderList.item(0).setSelected(True)
+    section.removeSelected()
+    section.clearFoldersButton.click()
+
+    assert said == [[tmp_path / "a", tmp_path / "b"], [tmp_path / "b"], []]
+
+
+def testResetToDefaultsSaysTheFoldersAreNone(qtbot, tmp_path) -> None:
+    view = makeView(qtbot)
+    view.folderSection.addFolders([tmp_path / "a"])
+
+    with qtbot.waitSignal(view.searchFoldersChanged, timeout=1000) as changed:
+        view.resetButton.click()
+
+    assert changed.args == [[]]
+
+
+def testShowingSavedFoldersIsNotAChange(qtbot, tmp_path) -> None:
+    view = makeView(qtbot)
+    said: list = []
+    view.searchFoldersChanged.connect(said.append)
+    parameters = view.parameters()
+    parameters.folder.folders = [tmp_path / "a"]
+
+    view.loadParameters(parameters)
+
+    assert said == []

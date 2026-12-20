@@ -36,7 +36,15 @@ import math
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, QModelIndex, QPersistentModelIndex, QPoint, QSize, Qt, Signal
-from PySide6.QtGui import QIcon, QImage, QMouseEvent, QPainter, QPixmap, QResizeEvent
+from PySide6.QtGui import (
+    QIcon,
+    QImage,
+    QMouseEvent,
+    QPainter,
+    QPixmap,
+    QResizeEvent,
+    QShowEvent,
+)
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QAbstractSlider,
@@ -169,6 +177,7 @@ class FilmStrip(QListWidget):
         self.tile = QSize()
         self.loaded: dict[int, QSize] = {}  # row -> the size its picture was read at
         self.viewed: tuple[int, int] | None = None  # the rows last said to be in view
+        self.pendingRow: int | None = None  # to put at the start once the strip is shown
         self.setViewMode(QListView.ViewMode.IconMode)
         self.setWrapping(False)
         self.setMovement(QListView.Movement.Static)
@@ -227,6 +236,7 @@ class FilmStrip(QListWidget):
             self.addItem(item)
         self.tile = QSize()  # force a re-fit: the count changed
         self.viewed = None  # new images: say what is in view even if it is row 0 again
+        self.pendingRow = None
         self.fitThumbnails()
         self.reportView()
 
@@ -353,8 +363,32 @@ class FilmStrip(QListWidget):
         self.fitThumbnails()
         self.reportView()  # more or less of the row may show, at the same size
 
+    def scrollToRow(self, row: int) -> None:
+        """Put `row` at the start of the strip: now if it is shown, else once it is.
+
+        A hidden strip (its tab not in front) does not lay its rows out, so a
+        scroll worked out then lands part-way into an image.
+        """
+        if 0 <= row < self.count():
+            self.pendingRow = row
+            self.applyPendingRow()
+            self.reportView()
+
+    def applyPendingRow(self) -> None:
+        if self.pendingRow is None or not self.isVisible():
+            return
+        self.executeDelayedItemsLayout()  # the scroll range must fit these rows first
+        row, self.pendingRow = self.pendingRow, None
+        self.alongScrollBar().setValue(row * self.cellStep())
+
+    def showEvent(self, event: QShowEvent) -> None:
+        super().showEvent(event)
+        self.applyPendingRow()
+
     def rowsInView(self) -> tuple[int, int] | None:
         """The rows in view now, (first, last); None with nothing to show."""
+        if self.pendingRow is not None:
+            return self.pendingRow, self.pendingRow  # in view as soon as it is shown
         if self.tile.isEmpty():
             return None
         return rowsInView(self.alongScrollBar().value(), self.cellStep(),

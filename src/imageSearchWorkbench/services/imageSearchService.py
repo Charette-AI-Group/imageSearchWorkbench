@@ -47,6 +47,43 @@ def notAppliedYet(parameters: SearchParameters) -> list[str]:
     return labels
 
 
+def folderKey(path: Path) -> str:
+    """A path as Windows compares it: case and separators ignored."""
+    return os.path.normcase(os.path.normpath(str(path)))
+
+
+def keyIsIn(parentKey: str, rootKey: str, includeSubfolders: bool) -> bool:
+    if parentKey == rootKey:
+        return True
+    return includeSubfolders and parentKey.startswith(rootKey.rstrip("\\/") + os.sep)
+
+
+def isInFolder(image: Path, folder: Path, includeSubfolders: bool) -> bool:
+    """Whether a search of `folder` would find `image`'s file there (or below it)."""
+    return keyIsIn(folderKey(image.parent), folderKey(folder), includeSubfolders)
+
+
+def imagesStillIn(images: list[Path], folders: list[Path], includeSubfolders: bool) -> list[Path]:
+    """The `images` that one of `folders` still holds, in their order.
+
+    For results whose search folders were changed afterwards: an image stays
+    while a folder left in the list (searched as the results were, with or
+    without its subfolders) would find it. Decided once per folder the images
+    are in, not per image, so 100,000 results take no time.
+    """
+    roots = [folderKey(folder) for folder in folders]
+    held: dict[Path, bool] = {}
+    kept: list[Path] = []
+    for image in images:
+        parent = image.parent
+        if parent not in held:
+            key = folderKey(parent)
+            held[parent] = any(keyIsIn(key, root, includeSubfolders) for root in roots)
+        if held[parent]:
+            kept.append(image)
+    return kept
+
+
 def candidateFiles(
     folder: Path, includeSubfolders: bool, unreadable: list[Path]
 ) -> Iterator[Path]:

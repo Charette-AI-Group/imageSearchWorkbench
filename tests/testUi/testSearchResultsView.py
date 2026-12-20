@@ -380,3 +380,216 @@ def testComingBackToTheTabSaysWhichImageIsInView(qtbot, views, tmp_path, pagesOf
         view.show()
 
     assert status.args == ["Currently viewing image 7 of 7"]
+
+
+# ------------------------------------------------- folders cleared --
+
+
+def testClearedFoldersClearTheResults(qtbot, views, tmp_path, pagesOfThree) -> None:
+    view, _images = pagedSearch(qtbot, views, tmp_path)
+
+    with qtbot.waitSignal(view.statusMessage) as status:
+        view.clearResults()
+
+    assert view.found == [] and view.filmStrip.count() == 0
+    assert not view.filmStrip.isVisible() and not view.pageBar.isVisible()
+    assert "search folders were cleared" in view.summaryLabel.text()
+    assert "Found" not in view.summaryLabel.text()
+    assert status.args == ["Search folders cleared, and the search results with them."]
+
+
+def testClearedFoldersStopASearchStillRunning(qtbot, views, tmp_path) -> None:
+    makeImages(tmp_path, "a.png", "b.png")
+    view = makeView(qtbot, views)
+    view.showSearch(withFolder(tmp_path))
+
+    view.clearResults()
+
+    assert not view.isSearching()
+    qtbot.wait(300)  # the stopped search may still report: it must not be shown
+    assert view.filmStrip.count() == 0 and not view.filmStrip.isVisible()
+    assert "search folders were cleared" in view.summaryLabel.text()
+
+
+def testWithNoSearchShownThereIsNothingToClear(qtbot, views) -> None:
+    view = makeView(qtbot, views)
+    said: list[str] = []
+    view.statusMessage.connect(said.append)
+
+    view.clearResults()
+
+    assert "No search has been run yet" in view.summaryLabel.text() and said == []
+
+
+def testANewSearchAfterClearingShowsItsResults(qtbot, views, tmp_path) -> None:
+    images = makeImages(tmp_path, "a.png", "b.png")
+    view = makeView(qtbot, views)
+    view.showSearch(withFolder(tmp_path))
+    waitForSearch(qtbot, view)
+    view.clearResults()
+
+    view.showSearch(withFolder(tmp_path))
+    waitForSearch(qtbot, view)
+
+    assert view.filmStrip.images() == images and "Found 2 images." in view.summaryLabel.text()
+
+
+# ------------------------------------------------- folders removed --
+
+
+def searchOf(qtbot, views, *folders: Path, includeSubfolders: bool = True) -> SearchResultsView:
+    parameters = withFolder(folders[0])
+    parameters.folder.folders = list(folders)
+    parameters.folder.includeSubfolders = includeSubfolders
+    view = makeView(qtbot, views)
+    view.showSearch(parameters)
+    waitForSearch(qtbot, view)
+    return view
+
+
+def testRemovingAFolderTakesItsImagesOff(qtbot, views, tmp_path) -> None:
+    kept = makeImages(tmp_path / "A", "a1.png", "a2.png")
+    makeImages(tmp_path / "B", "b1.png")
+    view = searchOf(qtbot, views, tmp_path / "A", tmp_path / "B")
+
+    with qtbot.waitSignal(view.statusMessage) as status:
+        view.keepFolders([tmp_path / "A"])
+
+    assert view.found == kept and view.filmStrip.images() == kept
+    assert status.args == ["1 image from removed folders taken off the search results; 2 left."]
+    summary = view.summaryLabel.text()
+    assert "Found 3 images." in summary  # what the search found
+    assert "1 was taken off with folders removed from the search folders; 2 left." in summary
+
+
+def testAnImageAFolderLeftStillHoldsStays(qtbot, views, tmp_path) -> None:
+    images = makeImages(tmp_path / "A", "a.png") + makeImages(tmp_path / "A" / "sub", "s.png")
+    view = searchOf(qtbot, views, tmp_path / "A", tmp_path / "A" / "sub")
+    said: list[str] = []
+    view.statusMessage.connect(said.append)
+
+    view.keepFolders([tmp_path / "A"])  # A takes in sub, with subfolders searched
+
+    assert view.found == images and said == []
+
+
+def testWithoutSubfoldersAParentDoesNotHoldThem(qtbot, views, tmp_path) -> None:
+    top = makeImages(tmp_path / "A", "a.png")
+    makeImages(tmp_path / "A" / "sub", "s.png")
+    view = searchOf(qtbot, views, tmp_path / "A", tmp_path / "A" / "sub",
+                    includeSubfolders=False)
+
+    view.keepFolders([tmp_path / "A"])
+
+    assert view.found == top
+
+
+def testAddingAFolderTakesNothingOff(qtbot, views, tmp_path) -> None:
+    images = makeImages(tmp_path / "A", "a.png")
+    view = searchOf(qtbot, views, tmp_path / "A")
+    said: list[str] = []
+    view.statusMessage.connect(said.append)
+
+    view.keepFolders([tmp_path / "A", tmp_path / "B"])
+
+    assert view.found == images and said == []
+
+
+def nineInThreeFolders(tmp_path) -> list[Path]:
+    return [image for name in "XYZ"
+            for image in makeImages(tmp_path / name, *(f"{name}{n}.png" for n in (1, 2, 3)))]
+
+
+def testTheImageInViewStaysInView(qtbot, views, tmp_path, pagesOfThree) -> None:
+    images = nineInThreeFolders(tmp_path)
+    view = searchOf(qtbot, views, *(tmp_path / name for name in "XYZ"))
+    choosePage(qtbot, view, 3)  # Z1, Z2, Z3
+    view.filmStrip.alongScrollBar().setValue(view.filmStrip.cellStep())  # Z2 in view
+
+    view.keepFolders([tmp_path / "X", tmp_path / "Z"])
+
+    assert view.page == 2 and view.filmStrip.images() == images[6:]  # Z's are page 2 now
+    assert view.filmStrip.viewed == (1, 1)  # still Z2
+
+
+def testAnImageTakenOffGivesWayToTheNextOne(qtbot, views, tmp_path, pagesOfThree) -> None:
+    images = nineInThreeFolders(tmp_path)
+    view = searchOf(qtbot, views, *(tmp_path / name for name in "XYZ"))
+    choosePage(qtbot, view, 2)  # Y1, Y2, Y3: all to go
+
+    view.keepFolders([tmp_path / "X", tmp_path / "Z"])
+
+    assert view.filmStrip.images() == images[6:] and view.filmStrip.viewed == (0, 0)  # Z1
+
+
+def testFoldersRemovedDuringASearchAreTakenOffWhenItFinishes(qtbot, views, tmp_path) -> None:
+    kept = makeImages(tmp_path / "A", "a.png")
+    makeImages(tmp_path / "B", "b.png")
+    parameters = withFolder(tmp_path / "A")
+    parameters.folder.folders.append(tmp_path / "B")
+    view = makeView(qtbot, views)
+
+    view.showSearch(parameters)
+    view.keepFolders([tmp_path / "A"])
+    waitForSearch(qtbot, view)
+
+    assert view.found == kept
+    assert "1 was taken off" in view.summaryLabel.text()
+
+
+def testARenameFindsItsImageAfterOthersWereTakenOff(qtbot, views, tmp_path) -> None:
+    makeImages(tmp_path / "A", "a.png")
+    b1, _b2 = makeImages(tmp_path / "B", "b1.png", "b2.png")
+    view = searchOf(qtbot, views, tmp_path / "A", tmp_path / "B")
+    view.keepFolders([tmp_path / "B"])  # b1 moves from 1 to 0
+
+    view.onRenamed(1, 0, b1, tmp_path / "B" / "Sunset.png")  # asked before, at its old place
+
+    assert view.found[0] == tmp_path / "B" / "Sunset.png"
+
+
+
+def testPagesAreNotMentionedOnceTooFewAreLeftForThem(qtbot, views, tmp_path, pagesOfThree) -> None:
+    nineInThreeFolders(tmp_path)
+    view = searchOf(qtbot, views, *(tmp_path / name for name in "XYZ"))
+    assert "Shown in pages of 3." in view.summaryLabel.text()
+
+    view.keepFolders([tmp_path / "Z"])
+
+    assert "Found 9 images.</b>" in view.summaryLabel.text()
+    assert not view.pageBar.isVisible()
+
+
+
+def testTheImageInViewIsLinedUpWhenItsTabComesBack(qtbot, views, tmp_path, pagesOfThree) -> None:
+    """Folders are removed on the other tab, with this one hidden."""
+    images = nineInThreeFolders(tmp_path)
+    view = searchOf(qtbot, views, *(tmp_path / name for name in "XYZ"))
+    choosePage(qtbot, view, 3)
+    strip = view.filmStrip
+    strip.alongScrollBar().setValue(strip.cellStep())  # Z2 at the top
+    view.hide()
+
+    view.keepFolders([tmp_path / "X", tmp_path / "Z"])
+    view.show()
+    qtbot.waitExposed(view)
+
+    assert strip.images() == images[6:]
+    assert strip.alongScrollBar().value() == strip.cellStep()  # Z2 at the top, exactly
+    assert strip.viewed == (1, 1)
+
+
+def testASecondRemovalWhileHiddenStartsFromTheImageStillToBeShown(
+        qtbot, views, tmp_path, pagesOfThree) -> None:
+    images = nineInThreeFolders(tmp_path)
+    view = searchOf(qtbot, views, *(tmp_path / name for name in "XYZ"))
+    choosePage(qtbot, view, 3)
+    view.filmStrip.alongScrollBar().setValue(view.filmStrip.cellStep() * 2)  # Z3
+    view.hide()
+
+    view.keepFolders([tmp_path / "X", tmp_path / "Z"])  # Z3: page 2, row 2
+    view.keepFolders([tmp_path / "Z"])  # Z3: page 1, row 2
+    view.show()
+    qtbot.waitExposed(view)
+
+    assert view.filmStrip.images() == images[6:] and view.filmStrip.viewed == (2, 2)

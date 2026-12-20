@@ -52,6 +52,9 @@ class MainWindow(QMainWindow):
             self.connectView(view)
             self.tabWidget.addTab(view, view.tabTitle)
         self.searchParametersView.searchRequested.connect(self.onSearchRequested)
+        # Results belong to the folders searched: removing one takes its images off.
+        self.searchParametersView.searchFoldersChanged.connect(
+            self.searchResultsView.keepFolders)
         self.setCentralWidget(self.tabWidget)
 
     def onSearchRequested(self, parameters: SearchParameters) -> None:

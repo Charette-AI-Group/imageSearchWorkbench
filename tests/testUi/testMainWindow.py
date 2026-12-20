@@ -304,3 +304,43 @@ def testClosingKeepsTheSearchFormForNextTime(qtbot, tmp_path) -> None:
     qtbot.addWidget(reopened)
 
     assert reopened.searchParametersView.parameters().dateExif.cameraMake == "Fujifilm"
+
+
+def testClearingTheSearchFoldersClearsTheirResults(qtbot, tmp_path) -> None:
+    makeImages(tmp_path, "a.png", "b.png")
+    mainWindow = MainWindow()
+    qtbot.addWidget(mainWindow)
+    parameters = mainWindow.searchParametersView
+    parameters.folderSection.addFolders([tmp_path])
+    parameters.startSearchButton.click()
+    results = mainWindow.searchResultsView
+    qtbot.waitUntil(lambda: results.filmStrip.count() == 2, timeout=5000)
+
+    parameters.folderSection.clearFoldersButton.click()
+
+    assert results.filmStrip.count() == 0
+    assert "search folders were cleared" in results.summaryLabel.text()
+    assert mainWindow.statusBar().currentMessage() == (
+        "Search folders cleared, and the search results with them.")
+    mainWindow.searchResultsView.shutDown(5000)
+    parameters.shutDown(5000)
+
+
+def testRemovingASearchFolderTakesItsImagesOffTheResults(qtbot, tmp_path) -> None:
+    kept = makeImages(tmp_path / "A", "a.png")
+    makeImages(tmp_path / "B", "b.png")
+    mainWindow = MainWindow()
+    qtbot.addWidget(mainWindow)
+    parameters = mainWindow.searchParametersView
+    section = parameters.folderSection
+    section.addFolders([tmp_path / "A", tmp_path / "B"])
+    parameters.startSearchButton.click()
+    results = mainWindow.searchResultsView
+    qtbot.waitUntil(lambda: results.filmStrip.count() == 2, timeout=5000)
+
+    section.folderList.item(1).setSelected(True)  # B
+    section.removeFolderButton.click()
+
+    assert results.filmStrip.images() == kept
+    results.shutDown(5000)
+    parameters.shutDown(5000)

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import datetime
 import os
+from pathlib import Path
 
 from searchFixtures import withFolder
 
@@ -134,3 +135,33 @@ def testAStopRequestEndsTheSearch(tmp_path) -> None:
     touch(tmp_path / "a.jpg")
     outcome = search.findImages(withFolder(tmp_path), shouldStop=lambda: True)
     assert outcome.stopped and outcome.images == []
+
+
+def testAnImageIsInItsOwnFolderWithCaseAndSeparatorsIgnored(tmp_path) -> None:
+    image = tmp_path / "Holidays" / "a.jpg"
+    assert search.isInFolder(image, tmp_path / "Holidays", includeSubfolders=False)
+    assert search.isInFolder(image, Path(str(tmp_path / "HOLIDAYS").replace("\\", "/")), False)
+
+
+def testAnImageBelowAFolderIsInItOnlyWithSubfolders(tmp_path) -> None:
+    image = tmp_path / "Holidays" / "Beach" / "a.jpg"
+    assert search.isInFolder(image, tmp_path / "Holidays", includeSubfolders=True)
+    assert not search.isInFolder(image, tmp_path / "Holidays", includeSubfolders=False)
+
+
+def testAFolderWithTheSameStartIsNotAParent(tmp_path) -> None:
+    """Holidays 2004 is not inside Holidays."""
+    image = tmp_path / "Holidays 2004" / "a.jpg"
+    assert not search.isInFolder(image, tmp_path / "Holidays", includeSubfolders=True)
+
+
+def testADriveRootHoldsEverythingOnIt() -> None:
+    assert search.isInFolder(Path("D:/Pictures/a.jpg"), Path("D:/"), includeSubfolders=True)
+
+
+def testImagesStillInTheFoldersLeftKeepTheirOrder(tmp_path) -> None:
+    a, b, c = (tmp_path / "A" / "1.jpg", tmp_path / "B" / "2.jpg", tmp_path / "A" / "x" / "3.jpg")
+
+    assert search.imagesStillIn([a, b, c], [tmp_path / "A"], includeSubfolders=True) == [a, c]
+    assert search.imagesStillIn([a, b, c], [tmp_path / "A"], includeSubfolders=False) == [a]
+    assert search.imagesStillIn([a, b, c], [], includeSubfolders=True) == []

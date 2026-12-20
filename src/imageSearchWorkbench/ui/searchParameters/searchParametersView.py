@@ -36,13 +36,17 @@ class SearchParametersView(ReportingView):
     tabTitle = "Search Parameters"
     # Carries a SearchParameters that has passed its checks.
     searchRequested = Signal(object)
+    # The search folders as they are now, after the user changed them (added,
+    # removed, replaced, cleared, or reset): results from folders no longer
+    # listed are no longer asked for.
+    searchFoldersChanged = Signal(list)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.folderCheckWorker: FolderCheckWorker | None = None
         self.folderCheckCount = 0
         self.sections = self.buildSections()
-        self.folderSection.foldersChanged.connect(self.saveParameters)
+        self.folderSection.foldersChanged.connect(self.onFoldersChanged)
 
         content = QWidget()
         contentLayout = QVBoxLayout(content)
@@ -126,9 +130,14 @@ class SearchParametersView(ReportingView):
             # A thread running into interpreter shutdown turns a clean exit into a crash.
             self.folderCheckWorker.wait(waitMilliseconds)
 
+    def onFoldersChanged(self) -> None:
+        self.saveParameters()
+        self.searchFoldersChanged.emit(self.folderSection.folders())
+
     def onReset(self) -> None:
         self.loadParameters(SearchParameters())
         self.reportStatus("Search parameters reset to their defaults.")
+        self.searchFoldersChanged.emit(self.folderSection.folders())  # the defaults have none
 
     def onStartSearch(self) -> None:
         parameters = self.parameters()
