@@ -2,10 +2,11 @@
 
 What it applies today: the search folders (with or without subfolders), the
 file types, File Name Contains, and a date range on the file's modified date.
-The EXIF criteria (date taken, camera, GPS) need an imaging library to read
-the tags, and Duplicates, Like an Image and Describe It need their engines;
-while they are missing, a criterion asked for is listed in `notApplied` rather
-than silently ignored, so a result is never mistaken for a filtered one.
+Duplicates goes on from the images these keep (services/duplicates/). The
+EXIF criteria (date taken, camera, GPS) need an imaging library to read the
+tags, and Like an Image and Describe It need their engines; while they are
+missing, a criterion asked for is listed in `notApplied` rather than silently
+ignored, so a result is never mistaken for a filtered one.
 
 Walking folders is slow I/O, so this runs on SearchWorker's thread; it checks
 `shouldStop` between files so a new search can cut an old one short.
@@ -28,10 +29,13 @@ from imageSearchWorkbench.services.searchParametersService import kindLabels
 logger = logging.getLogger(__name__)
 
 
+kindsNotAppliedYet = (SearchKind.similarTo, SearchKind.description)
+
+
 def notAppliedYet(parameters: SearchParameters) -> list[str]:
     """The criteria asked for that this search cannot apply yet."""
     labels: list[str] = []
-    if parameters.kind != SearchKind.anything:
+    if parameters.kind in kindsNotAppliedYet:
         labels.append(kindLabels[parameters.kind])
     filters = parameters.filters
     if filters.filterByDate and filters.dateSource == DateSource.exifTaken:
@@ -141,6 +145,32 @@ def matches(path: Path, parameters: SearchParameters) -> bool:
     return True
 
 
+def matchingEntries(
+    parameters: SearchParameters,
+    outcome: SearchOutcome,
+    shouldStop: Callable[[], bool] = lambda: False,
+) -> Iterator[os.DirEntry[str]]:
+    """Each file the criteria keep, once, in folder order.
+
+    Folders that cannot be read are noted in `outcome`; asked to stop, it
+    ends early and marks `outcome` stopped.
+    """
+    seen: set[str] = set()
+    for folder in parameters.folder.folders:
+        for entry in candidateEntries(
+            folder, parameters.folder.includeSubfolders, outcome.unreadableFolders
+        ):
+            if shouldStop():
+                outcome.stopped = True
+                return
+            path = Path(entry.path)
+            key = os.path.normcase(str(path))
+            if key in seen or not matches(path, parameters):
+                continue
+            seen.add(key)  # overlapping folders must not list an image twice
+            yield entry
+
+
 def findImages(
     parameters: SearchParameters,
     shouldStop: Callable[[], bool] = lambda: False,
@@ -149,19 +179,8 @@ def findImages(
     """The matching images, each once, in folder order; at most `limit` kept."""
     limit = appConfig.maxListedResults if limit is None else limit
     outcome = SearchOutcome(notApplied=notAppliedYet(parameters))
-    seen: set[str] = set()
-    for folder in parameters.folder.folders:
-        for path in candidateFiles(
-            folder, parameters.folder.includeSubfolders, outcome.unreadableFolders
-        ):
-            if shouldStop():
-                outcome.stopped = True
-                return outcome
-            key = os.path.normcase(str(path))
-            if key in seen or not matches(path, parameters):
-                continue
-            seen.add(key)  # overlapping folders must not list an image twice
-            outcome.matchedCount += 1
-            if len(outcome.images) < limit:
-                outcome.images.append(path)
+    for entry in matchingEntries(parameters, outcome, shouldStop):
+        outcome.matchedCount += 1
+        if len(outcome.images) < limit:
+            outcome.images.append(Path(entry.path))
     return outcome

@@ -98,9 +98,9 @@ def testOnlyTheChosenKindsOptionsAreShown(section) -> None:
 
 def testKindsStillBeingDevelopedSaySo(section) -> None:
     badges = {kind: card.badgeLabel.isVisible() for kind, card in section.cards.items()}
-    assert badges == {SearchKind.anything: False, SearchKind.duplicates: True,
+    assert badges == {SearchKind.anything: False, SearchKind.duplicates: False,
                       SearchKind.similarTo: True, SearchKind.description: True}
-    assert section.cards[SearchKind.duplicates].badgeLabel.text() == "Coming Soon"
+    assert section.cards[SearchKind.similarTo].badgeLabel.text() == "Coming Soon"
 
 
 def testChoosingACardIsAChange(qtbot, section) -> None:

@@ -108,12 +108,13 @@ def testCriteriaThatCannotBeAppliedYetAreListed(tmp_path) -> None:
     ]
 
 
-def testEachKindButAnythingIsListedAsNotAppliedYet(tmp_path) -> None:
+def testOnlyKindsStillBeingDevelopedAreListedAsNotAppliedYet(tmp_path) -> None:
     parameters = withFolder(tmp_path)
     for kind in SearchKind:
         parameters.kind = kind
-        expected = [] if kind == SearchKind.anything else [search.kindLabels[kind]]
+        expected = [search.kindLabels[kind]] if kind in search.kindsNotAppliedYet else []
         assert search.findImages(parameters).notApplied == expected
+    assert SearchKind.duplicates not in search.kindsNotAppliedYet
 
 
 def testTheListIsCutAtTheLimitButEveryMatchIsCounted(tmp_path) -> None:

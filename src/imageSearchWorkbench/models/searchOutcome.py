@@ -18,6 +18,19 @@ class SearchOutcome:
     unreadableFolders: list[Path] = field(default_factory=list)
     stopped: bool = False
 
+    # Duplicates only: images are listed group by group. groupOf is the group
+    # of each listed image, parallel to `images` and numbered from 1 in the
+    # order the groups are listed; matchedCount counts the images in groups.
+    duplicates: bool = False
+    groupOf: list[int] = field(default_factory=list)
+    compared: int = 0  # images compared with each other
+    notDescribed: int = 0  # by AI: left out, as not described yet
+    unreadableImages: int = 0  # left out, as they cannot be read as pictures
+
+    @property
+    def groupCount(self) -> int:
+        return len(set(self.groupOf))
+
     @property
     def truncated(self) -> bool:
         return self.matchedCount > len(self.images)

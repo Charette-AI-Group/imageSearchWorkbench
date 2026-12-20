@@ -19,8 +19,9 @@ from pathlib import Path
 from PySide6.QtCore import QSize, Qt, QThread, Signal
 from PySide6.QtGui import QImage, QImageReader
 
-from imageSearchWorkbench.models.searchParameters import SearchParameters
+from imageSearchWorkbench.models.searchParameters import SearchKind, SearchParameters
 from imageSearchWorkbench.services import imageSearchService
+from imageSearchWorkbench.services.duplicates import duplicateSearch
 
 logger = logging.getLogger(__name__)
 
@@ -42,13 +43,20 @@ class SearchWorker(StoppableWorker):
 
     # A SearchOutcome.
     searchFinished = Signal(object)
+    # A line of news from a long search, such as Duplicates reading images.
+    searchProgress = Signal(str)
 
     def __init__(self, parameters: SearchParameters, parent: object | None = None) -> None:
         super().__init__(parent)
         self.parameters = parameters
 
     def run(self) -> None:
-        self.searchFinished.emit(imageSearchService.findImages(self.parameters, self.shouldStop))
+        if self.parameters.kind == SearchKind.duplicates:
+            outcome = duplicateSearch.findDuplicates(self.parameters, self.shouldStop,
+                                                     self.searchProgress.emit)
+        else:
+            outcome = imageSearchService.findImages(self.parameters, self.shouldStop)
+        self.searchFinished.emit(outcome)
 
 
 def loadThumbnail(path: Path, width: int, height: int | None = None) -> QImage:

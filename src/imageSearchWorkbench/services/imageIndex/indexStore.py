@@ -123,6 +123,28 @@ class IndexStore:
                                 (key, str(stamp.path), stamp.modified, stamp.size, reason))
         self.connection.execute("DELETE FROM images WHERE key = ?", (key,))
 
+    def wholePictureVectors(self, stamps: list[FileStamp]) -> tuple[dict[str, np.ndarray], int]:
+        """(the whole picture's vector of each of these very files described, by fileKey,
+        how many of them are unreadable).
+
+        Only the first vector of each is read: it is the whole picture's.
+        """
+        rows = self.connection.execute(
+            "SELECT key, modified, size, substr(vectors, 1, length(vectors) / tileCount)"
+            " FROM images")
+        described = {key: ((modified, size), whole) for key, modified, size, whole in rows}
+        unreadable = self.stampsIn("unreadable")
+        vectors: dict[str, np.ndarray] = {}
+        unreadableCount = 0
+        for stamp in stamps:
+            key, now = fileKey(stamp.path), (stamp.modified, stamp.size)
+            entry = described.get(key)
+            if entry is not None and entry[0] == now:
+                vectors[key] = np.frombuffer(entry[1], dtype=np.float16).astype(np.float32)
+            elif unreadable.get(key) == now:
+                unreadableCount += 1
+        return vectors, unreadableCount
+
     def description(self, path: Path) -> Description | None:
         row = self.connection.execute(
             "SELECT tileCount, boxes, vectors FROM images WHERE key = ?",

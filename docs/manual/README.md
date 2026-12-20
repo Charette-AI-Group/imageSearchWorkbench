@@ -4,8 +4,9 @@
 
 Image Search Workbench finds images in your folders by date, camera, likeness, or a
 description in words. The app is under development. Today a search applies the folders, the
-file types, **File Name Contains**, and a date range on the file's modified date. The other
-criteria can already be set, and the results say which of them were not applied yet.
+file types, **File Name Contains**, a date range on the file's modified date, and
+**Duplicates**. The other criteria can already be set, and the results say which of them were
+not applied yet.
 
 While the app starts, a splash screen shows its name, version and what it is loading; it
 closes as the window appears, about a second later.
@@ -41,7 +42,7 @@ folder.*
 | Step | What it does |
 |------|--------------|
 | **1 Where to Look** | The folders to search. **Add Folders...** adds them, **Remove Selected** and **Clear All** take them away. Removing a folder takes its images off the **Search Results** tab too, unless a folder still in the list holds them (a parent folder, with **Include Subfolders** ticked for the search); the image you were looking at stays in view, or the next one if it went. Emptying the list (with **Clear All**, by removing the last folder, or with **Reset to Defaults**) clears the results altogether, and stops a search still running. Click a folder to select it, Ctrl-click to select several, or Shift-click for a run of them; click an empty part of the list, or anywhere else in the window, to unselect them all. In the folder dialog, pick several folders at once: **Ctrl-click** each one you want, or click the first and **Shift-click** the last to take every folder between. **Double-click** a listed folder (or select it and press Enter) to change it: the folder dialog opens at that folder, so you can pick one or more of its subfolders to narrow the search, go up to a parent folder to widen it, or choose a different folder altogether. What you pick takes the old folder's place. The list is always kept in order by path, with numbers in number order (2 before 10), so folders you add later go where they belong rather than at the end. A folder already in the list is never listed twice. **Images Found**, next to each folder, says how many image files it holds by type, most numerous first, for example `100 jpg, 5 tif, 3 bmp`; hover over it for the total. It shows **Counting...** while a large folder is being counted (the app stays usable meanwhile), **None** when the folder has no files of the listed types, and **Not found** when the folder is not there. The counts follow **Include Subfolders** and **File Types**: change either and the folders are counted again. A long folder path is shortened in the middle to fit; hover over it to see it whole. **Include Subfolders** searches everything below them too. The folders are remembered for next time as soon as you change them. **File Types**, under **More Options**, lists the extensions that count as images, separated by commas; the usual image types are there already. |
-| **2 What to Look For** | **File Name Contains**, the large box at the top, keeps images whose file name contains the text you type, with `*`, `?` and `;` for the parts you do not know; see [File Name Contains](#file-name-contains). It works with every kind of search. Under the box, **And Look Like** offers four kinds of search, one at a time; click a card to choose it, and only its options are shown. **Anything**, the default, puts no condition on what the picture shows. **Duplicates** finds images that are copies of each other, even resized or saved again. **Like an Image** finds images that look like one you choose with **Choose Image...**. For both, the slider sets how alike images must be, from **Loosely Alike** to **Nearly Identical**, and **More Options** holds the **Method** that compares them. **Describe It** finds images matching words you type, such as *a red canoe on a lake at sunset*; **More Options** holds the **AI Model** and **Maximum Results**, the number of best matches kept. These three are marked **Coming Soon**: they can be set up, but a search does not apply them yet. Under the options of **Like an Image** and **Describe It**, and of **Duplicates** when its **Method** is **AI Image Embeddings**, the **Image Descriptions** box gets the images ready for them; see [Image Descriptions](#image-descriptions). |
+| **2 What to Look For** | **File Name Contains**, the large box at the top, keeps images whose file name contains the text you type, with `*`, `?` and `;` for the parts you do not know; see [File Name Contains](#file-name-contains). It works with every kind of search. Under the box, **And Look Like** offers four kinds of search, one at a time; click a card to choose it, and only its options are shown. **Anything**, the default, puts no condition on what the picture shows. **Duplicates** finds images that are copies of each other, even resized or saved again. **Like an Image** finds images that look like one you choose with **Choose Image...**. For both, the slider sets how alike images must be, from **Loosely Alike** to **Nearly Identical**, and **More Options** holds the **Method** that compares them. **Describe It** finds images matching words you type, such as *a red canoe on a lake at sunset*; **More Options** holds the **AI Model** and **Maximum Results**, the number of best matches kept. **Like an Image** and **Describe It** are marked **Coming Soon**: they can be set up, but a search does not apply them yet; see [Duplicates](#duplicates) for that one. Under the options of **Like an Image** and **Describe It**, and of **Duplicates** when its **Method** is **AI Image Embeddings**, the **Image Descriptions** box gets the images ready for them; see [Image Descriptions](#image-descriptions). |
 | **3 Narrow It Down** | Optional filters, each folded into one line that says what it is set to: **Date** (*Any date*), **Camera** (*Any camera*) and **Location** (*With or without a GPS location*). A filter that is set stands out in bold and colour, so you can see which ones are in force without opening any. Click a line to open it, and again to close it. In **Date**, **Filter by Date** keeps images from a date range, by the date they were taken (from the camera's EXIF data) or the date the file was last modified. In **Camera**, **Camera Make** and **Camera Model** keep images whose EXIF data contains that text. In **Location**, **Only Images with a GPS Location** keeps geotagged images. |
 
 **Start Search** checks the search first. If something is missing, such as a search folder or
@@ -83,6 +84,40 @@ search folders the name keeps, such as *Matches 2 of 1,307 images*, so you know 
 whether it finds anything. Press **Enter** to start the search. **Recent** lists the last ten
 names you searched for; pick one to put it back in the box.
 
+### Duplicates
+
+**Duplicates** finds images in the search folders that are copies of each other: the same
+picture saved twice, resized for an email, or saved again in another format. It looks only at
+the images the rest of the search keeps, so **File Name Contains**, the file types and the date
+filter narrow it as they narrow any search.
+
+On **Search Results** the copies come one after the other, group by group, and images with no
+copy are not listed. Under each image, before its name, it says which group and which copy it
+is, such as *Group 5 of 120, copy 2 of 3*, and every other group is shaded so you can see where
+one ends and the next begins. The status bar says the same of the image in view. A group's first
+copy is simply the first in folder order: it is not necessarily the original. The app deletes
+nothing. Open, compare and rename the copies as usual, and delete the ones you do not want in
+File Explorer.
+
+The slider sets how alike copies must be; the **Method**, under **More Options**, how they are
+compared:
+
+| Method | Finds | What it takes |
+|--------|-------|---------------|
+| **Perceptual Hash** (the default) | Copies of a picture: resized, saved again at another quality, or in another format such as PNG. A copy cropped even a little is often missed, and one in other colours is not found. | Each image is read once, several hundred a second on a recent computer: under a minute for 10,000 photos. What is read is kept, so the next search reads only new or changed images. |
+| **AI Image Embeddings** | The same picture, even edited: cropped a little, or in other colours. Toward **Loosely Alike**, pictures of the same scene, such as shots taken one after another. | No images are read during the search, but they must be described first; see [Image Descriptions](#image-descriptions). Images not described yet are left out, and the summary says how many. |
+
+- **Start at the default, 90 %.** With **Perceptual Hash** it finds copies and very little else.
+  If a group holds pictures that are not copies, move the slider toward **Nearly Identical**.
+- **Pictures that differ only in a small detail on the same background**, such as a number or a
+  line of text, look like copies to **Perceptual Hash**: a series of scanned forms or of title
+  slides may come out as one group. Look at a group before acting on it.
+- **A small copy saved at a low quality** can fall short of 90 % with **AI Image Embeddings**;
+  **Perceptual Hash** finds it.
+- **While it reads**, the summary and the status bar say how far it has got. Starting another
+  search stops it; what was read by then is kept.
+- **Files that cannot be read as pictures** are left out and counted in the summary.
+
 ### Image Descriptions
 
 **Like an Image** and **Describe It** compare what images show, not their names. For that,
@@ -108,8 +143,9 @@ in the search folders are described.* **Describe Images** describes the rest.
 - **A file that is not a picture**, or is damaged, is passed over and counted apart; it is
   tried again only once the file changes.
 
-Searches by what images show are still being built, which is why their cards say **Coming
-Soon**; describing the images now gets them ready.
+**Like an Image** and **Describe It** are still being built, which is why their cards say
+**Coming Soon**; describing the images now gets them ready. **Duplicates** by **AI Image
+Embeddings** uses the descriptions already.
 
 The model and the descriptions are kept in the *Image Search Workbench* folder in
 *%LOCALAPPDATA%*: 352 MB for the model, and about 10 KB for each image described (about 1 GB
@@ -119,9 +155,11 @@ images described again, the next time **Describe Images** is pressed.
 ### Search Results
 
 The summary of the last search is at the top: what it asked for, how many images it found, and
-anything it could not apply yet. Below it, the images it found, in folder order. Removing a
-search folder takes its images off this tab, and the summary says how many went; clearing the
-search folders clears the tab.
+anything it could not apply yet. Below it, the images it found, in folder order; a
+**Duplicates** search lists them group by group instead (see [Duplicates](#duplicates)).
+Removing a search folder takes its images off this tab, and the summary says how many went;
+after a **Duplicates** search, an image whose copies all went goes too. Clearing the search
+folders clears the tab.
 
 - **Every image is as wide as the panel**, one under the other, with its file name underneath.
   Scroll down to go through them. Each image is fitted to a 4:3 frame, never taller than the
@@ -155,7 +193,8 @@ search folders clears the tab.
 - **The status bar says which image you are looking at**, counted in all the images found rather
   than in its page: *Currently viewing image 602 of 1,298*. It changes as you scroll, and when you
   go to another page. (With the images in a row across the panel, it gives the ones on screen:
-  *Currently viewing images 601–612 of 1,298*.)
+  *Currently viewing images 601–612 of 1,298*.) After a **Duplicates** search it counts by
+  group instead: *Currently viewing group 5 of 120, copy 2 of 3*.
 - Up to 100,000 images are listed. If more matched, the summary says how many, and that only the
   first 100,000 are listed; narrow the search to see the rest.
 - Images the app cannot preview (HEIC, for example) show a plain file icon, and still open on

@@ -26,6 +26,7 @@ from imageSearchWorkbench.models.searchParameters import (
     SearchParameters,
     SimilarityMethod,
 )
+from imageSearchWorkbench.services.imageSearchService import kindsNotAppliedYet
 from imageSearchWorkbench.services.searchParametersService import kindLabels, needsImageIndex
 from imageSearchWorkbench.ui.imageIndex.imageIndexBar import ImageIndexBar
 from imageSearchWorkbench.ui.searchParameters.descriptionPanel import DescriptionPanel
@@ -42,8 +43,8 @@ kindDescriptions = {
     SearchKind.similarTo: "Looks like one you pick",
     SearchKind.description: "Matches words you type",
 }
-# Kinds a search cannot apply yet; imageSearchService lists them as not applied.
-comingSoon = {SearchKind.duplicates, SearchKind.similarTo, SearchKind.description}
+# Kinds a search cannot apply yet: imageSearchService.kindsNotAppliedYet.
+comingSoon = set(kindsNotAppliedYet)
 anythingHint = "Every image whose name matches, narrowed by the filters below."
 
 

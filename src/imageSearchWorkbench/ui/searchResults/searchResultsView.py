@@ -23,6 +23,11 @@ Results belong to the folders they were found in. When a search folder is
 removed, its images are taken off (keepFolders), unless a folder still
 listed holds them too; when the list is emptied, the results are cleared.
 
+A Duplicates search lists its images group by group: each name says which
+group and which copy it is (Group 5 of 120, copy 2 of 3), every other group
+is shaded, and the status bar counts by group. Taking images off keeps the
+groups whole: an image left with no copy in the search folders goes too.
+
 A name edited in the strip is renamed here, on a background task, since a
 slow drive should not freeze the window. A rename that fails is a failure,
 so it goes to a dialog with the reason; a name given up on is only noted.
@@ -43,6 +48,7 @@ from imageSearchWorkbench.models.searchOutcome import SearchOutcome
 from imageSearchWorkbench.models.searchParameters import FolderCriteria, SearchParameters
 from imageSearchWorkbench.services import searchParametersService
 from imageSearchWorkbench.services.backgroundTask import TaskRunner
+from imageSearchWorkbench.services.duplicates import groupLabels
 from imageSearchWorkbench.services.imageSearchService import imagesStillIn
 from imageSearchWorkbench.services.renameService import describeRenameError, renameFile
 from imageSearchWorkbench.services.resultPagesService import (
@@ -51,6 +57,13 @@ from imageSearchWorkbench.services.resultPagesService import (
     describeView,
     pageCount,
     pageSlice,
+)
+from imageSearchWorkbench.services.searchOutcomeText import (
+    groupsHint,
+    leftOutNotes,
+    openHint,
+    outcomeStatus,
+    takenOffNote,
 )
 from imageSearchWorkbench.services.searchWorkers import (
     SearchWorker,
@@ -64,8 +77,6 @@ from imageSearchWorkbench.ui.widgets.reportingView import ReportingView
 noSearchYet = "No search has been run yet. Set up a search on the Search Parameters tab."
 foldersClearedText = ("The search folders were cleared, and the results of the last search "
                       "with them. Add folders on the Search Parameters tab to search again.")
-openHint = ("Double-click an image to open it in your default viewer. "
-            "To rename one, click the name of the selected image, or press F2.")
 
 
 class SearchResultsView(ReportingView):
@@ -80,11 +91,13 @@ class SearchResultsView(ReportingView):
         self.criteriaLines: list[str] = []
         self.renames = TaskRunner(self)
         self.found: list[Path] = []  # every image the search listed, in order
+        self.groupOf: list[int] = []  # Duplicates: the group of each image found
         self.page = 1
         self.outcome: SearchOutcome | None = None  # what the search reported
         self.searched: FolderCriteria | None = None  # the folders as they were searched
         self.folders: list[Path] = []  # the search folders now; may have lost some since
         self.takenOff = 0  # images taken off with their folders since the search
+        self.alone = 0  # Duplicates: images taken off as their copies were
 
         self.summaryLabel = QLabel(noSearchYet)
         self.summaryLabel.setObjectName("summaryLabel")
@@ -140,17 +153,19 @@ class SearchResultsView(ReportingView):
         self.stopWorkers()
         self.criteriaLines = searchParametersService.describe(parameters)
         self.found = []
+        self.groupOf = []
         self.outcome = None
         # A copy: the folders as searched, whatever happens to the form's list later.
         self.searched = dataclasses.replace(parameters.folder,
                                             folders=list(parameters.folder.folders))
         self.folders = list(parameters.folder.folders)
-        self.takenOff = 0
+        self.takenOff = self.alone = 0
         self.showPage(1)
         self.setSummary("<i>Searching...</i>")
         self.reportStatus("Searching...")
         worker = SearchWorker(parameters, parent=self)
         worker.searchFinished.connect(self.onSearchFinished)
+        worker.searchProgress.connect(self.onSearchProgress)
         worker.finished.connect(self.onWorkerFinished)
         self.searchWorker = worker
         worker.start()
@@ -161,14 +176,18 @@ class SearchResultsView(ReportingView):
         self.searchWorker = None
         self.outcome = outcome
         self.found = list(outcome.images)
+        self.groupOf = list(outcome.groupOf)
         if self.searched is not None and self.folders != self.searched.folders:
             # Folders were removed while it searched: their images never show.
-            kept = imagesStillIn(self.found, self.folders, self.searched.includeSubfolders)
-            self.takenOff = len(self.found) - len(kept)
-            self.found = kept
+            self.takenOff, self.alone = self.keepCovered()
         self.setSummary(self.outcomeHtml(outcome))
-        self.reportStatus(self.outcomeStatus(outcome))
+        self.reportStatus(outcomeStatus(outcome))
         self.showPage(1)
+
+    def onSearchProgress(self, news: str) -> None:
+        if self.sender() is self.searchWorker:
+            self.setSummary(f"<i>Searching... {html.escape(news)}</i>")
+            self.reportStatus(news)
 
     # ------------------------------------------------------------- pages --
 
@@ -180,9 +199,15 @@ class SearchResultsView(ReportingView):
         perPage = appConfig.imagesPerPage
         count = self.pageCount()
         self.page = clampPage(page, count) if count else 1
-        images = self.found[pageSlice(self.page, perPage)] if count else []
+        rows = pageSlice(self.page, perPage)
+        images = self.found[rows] if count else []
         self.stopThumbnails()  # its rows were the last page's
-        self.filmStrip.setImages(images)
+        if self.groupOf and images:
+            onPage = range(rows.start, rows.start + len(images))
+            self.filmStrip.setImages(images, groupLabels.captionsFor(self.groupOf, onPage),
+                                     groupLabels.shadedRows(self.groupOf[rows]))
+        else:
+            self.filmStrip.setImages(images)
         self.filmStrip.scrollToTop()
         self.filmStrip.setVisible(bool(images))
         if count > 1:
@@ -205,7 +230,11 @@ class SearchResultsView(ReportingView):
         """Say which image is on screen, numbered in everything found, not in its page."""
         if self.found and self.isVisible():
             start = pageSlice(self.page, appConfig.imagesPerPage).start
-            self.reportStatus(describeView(start + first, start + last, len(self.found)))
+            if self.groupOf:
+                self.reportStatus(groupLabels.describeGroupView(
+                    self.groupOf, start + first, start + last))
+            else:
+                self.reportStatus(describeView(start + first, start + last, len(self.found)))
 
     def showEvent(self, event: QShowEvent) -> None:
         """Coming back to the tab: the bar may hold another tab's news; say what is in view."""
@@ -240,9 +269,10 @@ class SearchResultsView(ReportingView):
         self.stopWorkers()
         self.criteriaLines = []
         self.found = []
+        self.groupOf = []
         self.outcome = self.searched = None
         self.folders = []
-        self.takenOff = 0
+        self.takenOff = self.alone = 0
         self.showPage(1)  # an empty strip, hidden, and no page buttons
         self.summaryLabel.setText(foldersClearedText)
         self.reportStatus("Search folders cleared, and the search results with them.")
@@ -265,26 +295,41 @@ class SearchResultsView(ReportingView):
             self.takeOffUncovered()
 
     def takeOffUncovered(self) -> None:
-        kept = imagesStillIn(self.found, self.folders, self.searched.includeSubfolders)
-        dropped = len(self.found) - len(kept)
+        before = list(self.found)
+        dropped, alone = self.keepCovered()
         if not dropped:
             return
-        anchor = self.nearestKept(kept)
-        self.found = kept
+        anchor = self.nearestKept(before)
         self.takenOff += dropped
+        self.alone += alone
         if self.outcome is not None:
             self.setSummary(self.outcomeHtml(self.outcome))
-        self.reportStatus(f"{dropped:,} image{'' if dropped == 1 else 's'} from removed folders "
-                          f"taken off the search results; {len(kept):,} left.")
+        alsoAlone = f", and {alone:,} with no copy left," if alone else ""
+        self.reportStatus(f"{dropped:,} image{'' if dropped == 1 else 's'} from removed folders"
+                          f"{alsoAlone} taken off the search results; {len(self.found):,} left.")
         self.showImage(anchor)
 
-    def nearestKept(self, kept: list[Path]) -> int:
-        """Where in `kept` the image in view now is, or the next one still there."""
+    def keepCovered(self) -> tuple[int, int]:
+        """Keep the images a search folder still holds: (how many went with folders,
+        how many more went for having no copy left, for Duplicates)."""
+        kept = imagesStillIn(self.found, self.folders, self.searched.includeSubfolders)
+        dropped = len(self.found) - len(kept)
+        alone = 0
+        if self.groupOf and dropped:
+            kept, self.groupOf, alone = groupLabels.keepGroups(self.found, self.groupOf, kept)
+        self.found = kept
+        return dropped, alone
+
+    def nearestKept(self, before: list[Path]) -> int:
+        """Where in what is kept now the image in view was, or the next one still there.
+
+        `before` is the images found before some were taken off.
+        """
         viewed = self.filmStrip.viewed[0] if self.filmStrip.viewed else 0
         start = pageSlice(self.page, appConfig.imagesPerPage).start + viewed
-        stays = set(kept)
-        later = sum(1 for image in self.found[:start] if image in stays)  # kept before it
-        return min(later, max(0, len(kept) - 1))
+        stays = set(self.found)
+        later = sum(1 for image in before[:start] if image in stays)  # kept before it
+        return min(later, max(0, len(self.found) - 1))
 
     def showImage(self, index: int) -> None:
         """Show the page holding image `index` of all found, scrolled to it."""
@@ -324,15 +369,14 @@ class SearchResultsView(ReportingView):
         self.summaryLabel.setText(f"<b>Searching for</b><ul>{items}</ul>{footer}")
 
     def outcomeHtml(self, outcome: SearchOutcome) -> str:
-        parts = [f"<b>{html.escape(self.outcomeStatus(outcome, len(self.found)))}</b>"]
+        parts = [f"<b>{html.escape(outcomeStatus(outcome, len(self.found)))}</b>"]
         if self.takenOff:
-            left = len(self.found)
-            verb = "was" if self.takenOff == 1 else "were"
             parts.append("<i>" + html.escape(
-                f"{self.takenOff:,} {verb} taken off with folders removed from the search "
-                f"folders; {left:,} left.") + "</i>")
+                takenOffNote(self.takenOff, self.alone, len(self.found))) + "</i>")
         if self.found:
-            parts.append(html.escape(openHint))
+            hints = f"{groupsHint} {openHint}" if self.groupOf else openHint
+            parts.append(html.escape(hints))
+        parts.extend(f"<i>{html.escape(note)}</i>" for note in leftOutNotes(outcome))
         if outcome.notApplied:
             parts.append("<i>Not applied yet (still being developed): "
                          + html.escape(", ".join(outcome.notApplied)) + "</i>")
@@ -340,22 +384,6 @@ class SearchResultsView(ReportingView):
             parts.append("<i>Could not read: " + html.escape(
                 ", ".join(str(path) for path in outcome.unreadableFolders)) + "</i>")
         return "<br>".join(parts)
-
-    @staticmethod
-    def outcomeStatus(outcome: SearchOutcome, shown: int | None = None) -> str:
-        """The search's result in a sentence; `shown` is how many are listed now, if fewer."""
-        if not outcome.matchedCount:
-            return "No images matched the search."
-        found = (f"Found {outcome.matchedCount:,} image"
-                 f"{'' if outcome.matchedCount == 1 else 's'}.")
-        listed, perPage = len(outcome.images), appConfig.imagesPerPage
-        shown = listed if shown is None else shown
-        inPages = f"in pages of {perPage:,}" if pageCount(shown, perPage) > 1 else ""
-        if outcome.truncated:
-            found += f" Only the first {listed:,} are listed{', ' + inPages if inPages else ''}."
-        elif inPages:
-            found += f" Shown {inPages}."
-        return found
 
     # -------------------------------------------------------------- open --
 

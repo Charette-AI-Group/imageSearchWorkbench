@@ -60,12 +60,14 @@ from PySide6.QtWidgets import (
 from imageSearchWorkbench.services.backgroundTask import TaskRunner
 from imageSearchWorkbench.ui.widgets.filmStripDelegate import (
     FilmStripDelegate,
+    captionRole,
     cellPadding,
     pathRole,
+    shadedRole,
 )
 
-__all__ = ["FilmStrip", "cellPadding", "feedTileSize", "fitTile", "pathRole", "snappedStep",
-           "thumbnailSize"]
+__all__ = ["FilmStrip", "captionRole", "cellPadding", "feedTileSize", "fitTile", "pathRole",
+           "shadedRole", "snappedStep", "thumbnailSize"]
 
 labelLines = 1
 feedAspect = 3 / 4  # height over width of a feed frame: most photographs are 4:3
@@ -223,13 +225,21 @@ class FilmStrip(QListWidget):
 
     # ------------------------------------------------------------ images --
 
-    def setImages(self, images: list[Path]) -> None:
-        """Show `images` with a placeholder each, until setThumbnail brings the picture."""
+    def setImages(self, images: list[Path], captions: list[str] | None = None,
+                  shaded: list[bool] | None = None) -> None:
+        """Show `images` with a placeholder each, until setThumbnail brings the picture.
+
+        `captions` are written before the names, and `shaded` cells are tinted.
+        """
         self.clear()
         self.loaded.clear()
-        for path in images:
+        for row, path in enumerate(images):
             item = QListWidgetItem(self.placeholder, path.name)
             item.setData(pathRole, str(path))
+            if captions:
+                item.setData(captionRole, captions[row])
+            if shaded:
+                item.setData(shadedRole, shaded[row])
             item.setToolTip(str(path))
             item.setTextAlignment(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop)
             item.setFlags(item.flags() | Qt.ItemFlag.ItemIsEditable)

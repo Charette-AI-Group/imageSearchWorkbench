@@ -6,12 +6,15 @@ from pathlib import Path
 
 import pytest
 from PySide6.QtCore import Qt
-from searchFixtures import makeImages, withFolder
+from searchFixtures import makeImages, makePicture, saveCopy, withFolder
 
 from imageSearchWorkbench import appConfig
 from imageSearchWorkbench.models.searchOutcome import SearchOutcome
 from imageSearchWorkbench.models.searchParameters import SearchKind
+from imageSearchWorkbench.services.searchOutcomeText import outcomeStatus
+from imageSearchWorkbench.services.searchWorkers import SearchWorker
 from imageSearchWorkbench.ui.searchResults.searchResultsView import SearchResultsView
+from imageSearchWorkbench.ui.widgets.filmStrip import captionRole, shadedRole
 
 
 @pytest.fixture
@@ -76,14 +79,14 @@ def testNothingFoundSaysSoAndHidesTheStrip(qtbot, views, tmp_path) -> None:
 def testCriteriaNotAppliedYetAreSaid(qtbot, views, tmp_path) -> None:
     makeImages(tmp_path, "a.png")
     parameters = withFolder(tmp_path)
-    parameters.kind = SearchKind.duplicates
+    parameters.kind = SearchKind.similarTo
     view = makeView(qtbot, views)
 
     view.showSearch(parameters)
     waitForSearch(qtbot, view)
 
     assert "Not applied yet" in view.summaryLabel.text()
-    assert "Duplicates" in view.summaryLabel.text()
+    assert "Like an Image" in view.summaryLabel.text()
 
 
 def testANewSearchReplacesTheOldOne(qtbot, views, tmp_path) -> None:
@@ -307,7 +310,7 @@ def testARenameOnALaterPageIsKeptWhenThePageIsShownAgain(
 
 def testMoreThanCanBeListedSaysHowManyAreListed() -> None:
     outcome = SearchOutcome(images=[Path(f"{n}.jpg") for n in range(1200)], matchedCount=150_000)
-    assert SearchResultsView.outcomeStatus(outcome) == (
+    assert outcomeStatus(outcome) == (
         "Found 150,000 images. Only the first 1,200 are listed, in pages of 500.")
 
 
@@ -594,3 +597,69 @@ def testASecondRemovalWhileHiddenStartsFromTheImageStillToBeShown(
     qtbot.waitExposed(view)
 
     assert view.filmStrip.images() == images[6:] and view.filmStrip.viewed == (2, 2)
+
+
+
+def picturePairs(one: Path, two: Path) -> dict[str, Path]:
+    """a in one with its copy in two; c in one with its copy beside it; b alone."""
+    a = makePicture(one / "a.jpg", seed=1)
+    c = makePicture(one / "c.jpg", seed=3)
+    return {"a": a, "a copy": saveCopy(a, two / "a copy.jpg", scale=0.5),
+            "b": makePicture(one / "b.jpg", seed=2),
+            "c": c, "c copy": saveCopy(c, one / "c copy.jpg", scale=0.7)}
+
+
+def duplicatesSearch(*folders: Path):
+    parameters = withFolder(folders[0])
+    parameters.folder.folders = list(folders)
+    parameters.kind = SearchKind.duplicates
+    return parameters
+
+
+def testDuplicatesAreShownGroupByGroup(qtbot, views, tmp_path) -> None:
+    pictures = picturePairs(tmp_path / "one", tmp_path / "two")
+    view = makeView(qtbot, views)
+    said: list[str] = []
+    view.statusMessage.connect(said.append)
+
+    view.showSearch(duplicatesSearch(tmp_path / "one", tmp_path / "two"))
+    waitForSearch(qtbot, view)
+
+    strip = view.filmStrip
+    # "c copy" sorts before "c" (a space before a dot), so it leads its group.
+    assert strip.images() == [pictures["a"], pictures["a copy"],
+                              pictures["c copy"], pictures["c"]]
+    captions = [strip.item(row).data(captionRole) for row in range(strip.count())]
+    assert captions == ["Group 1 of 2, copy 1 of 2", "Group 1 of 2, copy 2 of 2",
+                        "Group 2 of 2, copy 1 of 2", "Group 2 of 2, copy 2 of 2"]
+    assert [bool(strip.item(row).data(shadedRole)) for row in range(4)] == [
+        False, False, True, True]
+    assert strip.item(1).text() == "a copy.jpg"  # the caption is not part of the name
+    summary = view.summaryLabel.text()
+    assert "Found 2 groups of duplicates, 4 images in all." in summary
+    assert "Not applied yet" not in summary
+    qtbot.waitUntil(lambda: any("group 1 of 2, copy 1 of 2" in line for line in said))
+
+
+def testRemovingAFolderTakesOffCopiesLeftWithNoCopy(qtbot, views, tmp_path) -> None:
+    pictures = picturePairs(tmp_path / "one", tmp_path / "two")
+    view = makeView(qtbot, views)
+    view.showSearch(duplicatesSearch(tmp_path / "one", tmp_path / "two"))
+    waitForSearch(qtbot, view)
+
+    view.keepFolders([tmp_path / "one"])
+
+    assert view.found == [pictures["c copy"], pictures["c"]]
+    assert view.filmStrip.item(0).data(captionRole) == "Group 1 of 1, copy 1 of 2"
+    assert "with no copy left" in view.summaryLabel.text()
+
+
+def testADuplicatesSearchSendsNewsWhileItReads(qtbot, tmp_path) -> None:
+    picturePairs(tmp_path / "one", tmp_path / "two")
+    worker = SearchWorker(duplicatesSearch(tmp_path / "one", tmp_path / "two"))
+    news: list[str] = []
+    worker.searchProgress.connect(news.append)
+    with qtbot.waitSignal(worker.finished, timeout=10000):
+        worker.start()
+    qtbot.waitUntil(lambda: "Comparing 5 images..." in news, timeout=3000)
+    assert "Reading images: 5 of 5" in news

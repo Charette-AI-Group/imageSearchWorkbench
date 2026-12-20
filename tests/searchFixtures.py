@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import datetime
+import random
 from pathlib import Path
 
-from PySide6.QtGui import QColor, QImage
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QColor, QImage, QPainter
 
 from imageSearchWorkbench.models.searchParameters import (
     DateSource,
@@ -56,3 +58,32 @@ def makeImages(folder: Path, *names: str, size: tuple[int, int] = (40, 30)) -> l
         assert image.save(str(path)), path
         paths.append(path)
     return paths
+
+
+def makePicture(path: Path, seed: int, size: tuple[int, int] = (240, 180)) -> Path:
+    """A picture with shapes and colours of its own, drawn from `seed`."""
+    pick = random.Random(seed)
+    width, height = size
+    image = QImage(width, height, QImage.Format.Format_RGB32)
+    image.fill(QColor(pick.randrange(256), pick.randrange(256), pick.randrange(256)))
+    painter = QPainter(image)
+    for _ in range(10):
+        painter.fillRect(pick.randrange(width), pick.randrange(height),
+                         pick.randrange(20, width // 2), pick.randrange(20, height // 2),
+                         QColor(pick.randrange(256), pick.randrange(256), pick.randrange(256)))
+    painter.end()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    assert image.save(str(path), quality=95), path
+    return path
+
+
+def saveCopy(source: Path, target: Path, scale: float = 1.0, quality: int = 90) -> Path:
+    """A copy of the picture at `source`, resized by `scale` and saved again."""
+    image = QImage(str(source))
+    if scale != 1.0:
+        image = image.scaled(round(image.width() * scale), round(image.height() * scale),
+                             Qt.AspectRatioMode.KeepAspectRatio,
+                             Qt.TransformationMode.SmoothTransformation)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    assert image.save(str(target), quality=quality), target
+    return target

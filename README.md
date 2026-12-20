@@ -108,7 +108,9 @@ in the palette's highlight colour, and opens into its page.
   background and reports a refusal in a dialog.
 
 `imageSearchService` applies the folders, file types, File Name Contains and the
-file-modified date today; the kinds other than Anything are not applied yet. File Name Contains takes `*`, `?` and `;` alternatives;
+file-modified date today, and Duplicates goes on from the images those keep (see Duplicates
+below); Like an Image and Describe It are not applied yet (`kindsNotAppliedYet`, which also
+puts Coming Soon on their cards). File Name Contains takes `*`, `?` and `;` alternatives;
 `fileNamePatternService` turns them into regular expressions, everything else literal. Criteria it cannot apply yet are listed in
 `notAppliedYet`; take a criterion off that list when its engine lands.
 
@@ -146,6 +148,41 @@ Tests never download the model: `tests/indexFixtures.py::ColourEmbedder` stands 
 it, describing a picture by its colour, and `conftest.py` points the models and index
 folders into the test's temporary folder. `tests/testServices/testRealModel.py` runs the
 real model where the app has downloaded it, and is skipped elsewhere.
+
+## Duplicates
+
+`SearchWorker` runs `services/duplicates/duplicateSearch.py` for a Duplicates search. It
+walks the folders with `imageSearchService.matchingEntries`, so every other criterion still
+applies, then compares the images it keeps, each with every other:
+
+- **Perceptual Hash** (`perceptualHash.py`): the picture read at most 256 px on its long side
+  (JPEG decodes scaled, cheaply), squeezed to 32 x 32 grey, and a DCT of that; the 8 x 8
+  coarsest patterns against their median give 64 bits. Patterns are rounded to 0.01 first, or
+  a plain picture's rounding noise sets its bits at random. The bits miss colour, so the
+  average colour is kept beside them, and a copy must be within `colourTolerance` (16 levels
+  a channel) too. Pictures are read on `indexThreads` threads (QImage reading releases the
+  GIL): about 460 full-size photos a second on 8 threads, 60 on one. `hashStore.py` keeps
+  each hash in `perceptualHashes.sqlite` beside the image index, with the file's modified time
+  and size, so a second search reads only what changed.
+- **AI Image Embeddings**: the whole-picture vector of each image from the image index
+  (`IndexStore.wholePictureVectors`, which reads only the first vector of each row). Images
+  not described are left out and counted.
+- **Grouping** (`duplicateGroups.py`): pairs at least as alike as the slider, a block of rows
+  at a time (`blockCells`, about 32 MB), 0.2 s for 6,000 images and 5 s for 30,000. Then each
+  group is the first image not yet grouped and every later one alike to *it*: joining copies
+  of copies would chain, and 6,220 numbered cards came out as one group. The slider means bits
+  in common for hashes (90 % is 6 of 64 bits apart) and, for AI, a cosine scaled so 90 % is
+  0.98 and 50 % 0.90: measured on CLIP, copies, crops and recoloured copies score 0.98 and up,
+  different pictures in one style 0.97, one scene about 0.9 - but a copy at a third of the size
+  saved at quality 40 can fall to 0.90, which the hash still finds at 0 bits.
+
+The outcome lists the images group by group with `SearchOutcome.groupOf` beside them.
+`SearchResultsView` keeps that list parallel to the images found, writes
+`groupLabels.captionAt` before each name (`captionRole` in `filmStripDelegate.py`), shades
+every other group (`shadedRole`), counts by group in the status bar, and when folders are
+removed keeps groups whole with `keepGroups` (an image left with no copy goes too). Its result
+wording is in `services/searchOutcomeText.py`. While hashes are read, `searchProgress` puts
+the count in the summary and status bar.
 
 ## Splash screen
 

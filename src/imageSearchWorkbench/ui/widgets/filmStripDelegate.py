@@ -3,6 +3,8 @@
 Drawing: Qt's own drawing for an icon view caps how wide an item may be, so a
 full-width frame came out squeezed to the left. This sizes every cell to the
 strip's frame and paints it itself: the picture centred, its name under it.
+A cell may carry a caption, written before its name (Duplicates says which
+group an image is in), and may be shaded, so runs of cells stand apart.
 
 Editing: the name opens in a FileNameEditor laid over the name, with its
 message line over the bottom of the picture. The folder's names are read in
@@ -42,6 +44,10 @@ if TYPE_CHECKING:
     from imageSearchWorkbench.ui.widgets.filmStrip import FilmStrip
 
 pathRole = Qt.ItemDataRole.UserRole
+captionRole = Qt.ItemDataRole.UserRole + 1  # str, written before the name
+shadedRole = Qt.ItemDataRole.UserRole + 2  # bool, a tinted background
+captionSeparator = "  \u00b7  "  # a middle dot, spaced
+shadeAlpha = 28  # of 255: the text colour over the background, faintly
 cellPadding = 12  # px around each picture inside its cell
 editorMinimumWidth = 280  # a name box narrower than this is hard to type in
 
@@ -72,6 +78,10 @@ class FilmStripDelegate(QStyledItemDelegate):
     def paint(self, painter: QPainter, option: QStyleOptionViewItem,
               index: QModelIndex | QPersistentModelIndex) -> None:
         self.initStyleOption(option, index)
+        if index.data(shadedRole):
+            shade = option.palette.color(QPalette.ColorRole.Text)
+            shade.setAlpha(shadeAlpha)
+            painter.fillRect(option.rect, shade)
         style = option.widget.style() if option.widget else self.strip.style()
         # The selection and hover background, as the theme draws it.
         style.drawPrimitive(QStyle.PrimitiveElement.PE_PanelItemViewItem, option, painter,
@@ -86,8 +96,9 @@ class FilmStripDelegate(QStyledItemDelegate):
         role = QPalette.ColorRole.HighlightedText if selected else QPalette.ColorRole.Text
         painter.save()
         painter.setPen(option.palette.color(role))
-        text = option.fontMetrics.elidedText(option.text, Qt.TextElideMode.ElideMiddle,
-                                             label.width())
+        caption = index.data(captionRole)
+        name = f"{caption}{captionSeparator}{option.text}" if caption else option.text
+        text = option.fontMetrics.elidedText(name, Qt.TextElideMode.ElideMiddle, label.width())
         painter.drawText(label, Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop, text)
         painter.restore()
 
