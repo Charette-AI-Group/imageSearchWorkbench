@@ -3,8 +3,9 @@
 It works with every kind of search, so it comes first and is the largest
 field on the tab. Under it, the three symbols it takes are always in view,
 each drawn as a key with what it does beside it (and an example when pointed
-at), and a count says how many images in the search folders the name keeps,
-counted in the background once typing pauses (the tab asks NameCounter).
+at), then Details, which opens the manual where they are explained. A count
+says how many images in the search folders the name keeps, counted in the
+background once typing pauses (the tab asks NameCounter).
 Enter starts the search; Recent lists the names searched for last.
 """
 
@@ -48,6 +49,9 @@ nameSymbols = (
                "; separates names to look for; an image matching any one is kept:\n"
                "Andy;Andie finds Andy at the lake.jpg and andie 2004.jpg"),
 )
+detailsText = "Details"
+detailsTip = "Open the user manual where File Name Contains and its symbols are explained."
+manualSection = "file-name-contains"  # the manual's heading for this box
 symbolKeyScale = 1.15  # the key a little larger than the words beside it
 symbolStyle = """
 QLabel#symbolKey {
@@ -72,6 +76,7 @@ nameFontScale = 1.25
 class FileNameBox(QWidget):
     submitted = Signal()  # Enter pressed in the box
     textChanged = Signal(str)
+    manualRequested = Signal(str)  # Details clicked: the manual's section to open
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -155,6 +160,17 @@ class FileNameBox(QWidget):
             layout.addWidget(meaning)
             self.symbolKeys.append(key)
             self.symbolMeanings.append(meaning)
+        layout.addSpacing(18)
+        self.detailsLink = QLabel(f'<a href="#{manualSection}" '
+                                  f'style="text-decoration: none">{detailsText}</a>')
+        self.detailsLink.setObjectName("fileNameDetailsLink")
+        self.detailsLink.setToolTip(detailsTip)
+        self.detailsLink.setTextInteractionFlags(
+            Qt.TextInteractionFlag.LinksAccessibleByMouse
+            | Qt.TextInteractionFlag.LinksAccessibleByKeyboard)
+        self.detailsLink.linkActivated.connect(
+            lambda _link: self.manualRequested.emit(manualSection))
+        layout.addWidget(self.detailsLink)
         return row
 
     def text(self) -> str:

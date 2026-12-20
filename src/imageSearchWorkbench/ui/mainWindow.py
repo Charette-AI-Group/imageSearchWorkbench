@@ -16,10 +16,11 @@ from PySide6.QtWidgets import QMainWindow, QMessageBox
 
 from imageSearchWorkbench import appConfig
 from imageSearchWorkbench.models.searchParameters import SearchParameters
-from imageSearchWorkbench.services import themeService, windowStateService
+from imageSearchWorkbench.services import manualSections, themeService, windowStateService
 from imageSearchWorkbench.services.manualWorker import ManualWorker
 from imageSearchWorkbench.ui.dialogs.aboutDialog import showAbout
 from imageSearchWorkbench.ui.dialogs.errorDialog import showError
+from imageSearchWorkbench.ui.dialogs.manualViewer import ManualViewer
 from imageSearchWorkbench.ui.searchParameters.searchParametersView import SearchParametersView
 from imageSearchWorkbench.ui.searchResults.searchResultsView import SearchResultsView
 from imageSearchWorkbench.ui.widgets.fullWidthTabWidget import FullWidthTabWidget
@@ -36,6 +37,8 @@ class MainWindow(QMainWindow):
         if savedGeometry is not None:
             self.restoreGeometry(savedGeometry)
         self.manualWorker: ManualWorker | None = None
+        self.manualSection = ""  # where the manual being looked for opens; "" at the top
+        self.manualViewer: ManualViewer | None = None
 
         self.buildMenuBar()
         self.buildTabs()
@@ -124,6 +127,7 @@ class MainWindow(QMainWindow):
         """
         view.statusMessage.connect(self.showStatus)
         view.errorMessage.connect(self.showError)
+        view.manualRequested.connect(self.openManualAt)
 
     def showStatus(self, message: str) -> None:
         self.statusBar().showMessage(message)
@@ -151,14 +155,19 @@ class MainWindow(QMainWindow):
         self.showStatus("File > Save selected")
 
     def onHelpManual(self) -> None:
-        """Open the manual, preferring the published copy when there is one.
+        self.openManualAt("")
+
+    def openManualAt(self, section: str) -> None:
+        """Open the manual at a section, preferring the published copy when there is one.
 
         Whether it is reachable has to be asked separately: openUrl reports
         that a browser launched, not that the page loaded. The ask can hang
         until its timeout, so it happens off this thread. With manualUrl empty
         - which is how a new app starts - the service answers no immediately
-        and the local copy is used without touching the network.
+        and the copy on this disk is shown, by the app, without touching the
+        network.
         """
+        self.manualSection = section  # a second ask while looking wins
         if self.manualWorker is not None:
             return
         self.manualAction.setEnabled(False)
@@ -170,22 +179,41 @@ class MainWindow(QMainWindow):
         worker.start()
 
     def openManual(self, publishedIsReachable: bool) -> None:
+        section = self.manualSection
         if publishedIsReachable and QDesktopServices.openUrl(
-            QUrl(appConfig.manualUrl)
+            QUrl(manualSections.sectionUrl(appConfig.manualUrl, section))
         ):
             self.showStatus("The manual is opening in your browser.")
             return
-        local = appConfig.manualPath
-        if local.exists() and QDesktopServices.openUrl(QUrl.fromLocalFile(str(local))):
-            self.showStatus(f"Opening the local copy, {local}")
+        if self.showManualSection(section):
             return
         # Leaving the reader with nothing is worse than making them copy a path.
         QMessageBox.information(
             self,
             "User Manual",
             "Could not open the manual. It is at:\n\n"
-            f"{appConfig.manualUrl or '(nothing published)'}\n\n{local}",
+            f"{appConfig.manualUrl or '(nothing published)'}\n\n{appConfig.manualPath}",
         )
+
+    def showManualSection(self, section: str) -> bool:
+        """The copy on this disk, shown by the app; False if it cannot be read.
+
+        Shown by the app rather than handed to Windows: the program .md files
+        open with may show the raw markup, and cannot be sent to a heading.
+        `section` "" opens it at the top.
+        """
+        try:
+            if self.manualViewer is None:
+                self.manualViewer = ManualViewer(appConfig.manualPath, self)
+                # F1 there too: a window of its own, it would not hear this one's.
+                self.manualViewer.addAction(self.manualAction)
+            else:
+                self.manualViewer.load()  # the copy may have changed since
+        except OSError:
+            return False
+        self.manualViewer.showSection(section)
+        self.showStatus("The manual is open beside the window.")
+        return True
 
     def onManualCheckFinished(self) -> None:
         if self.manualWorker is not None:

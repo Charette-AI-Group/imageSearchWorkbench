@@ -132,3 +132,13 @@ def testEveryKindRoundTrips(section) -> None:
         read = SearchParameters()
         section.applyTo(read)
         assert read.kind == kind
+
+
+def testDetailsEndsTheSymbolsAndAsksForTheirSectionOfTheManual(qtbot, section) -> None:
+    box = section.nameBox
+    layout = box.symbolsRow.layout()
+    assert layout.itemAt(layout.count() - 1).widget() is box.detailsLink
+    assert box.detailsLink.isVisible() and "Details" in box.detailsLink.text()
+    with qtbot.waitSignal(box.manualRequested) as asked:
+        box.detailsLink.linkActivated.emit("#file-name-contains")
+    assert asked.args == ["file-name-contains"]

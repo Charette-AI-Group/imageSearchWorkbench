@@ -158,6 +158,19 @@ centred on one line measured in their fonts; placing the icon by the pixmap's he
 high on a scaled display, where that height counts device pixels. Set
 `IMAGE_SEARCH_WORKBENCH_NO_SPLASH=1` to start without it (screenshot tooling, or taste).
 
+## The user manual
+
+**Help > User Manual** opens the manual at the top; a view asks for part of it with
+`ReportingView.showManual(section)`, the section named the way GitHub names a heading's anchor
+(`file-name-contains`; `services/manualSections.py`). Either way the window opens the published
+manual (at that anchor) when `appConfig.manualUrl` is set and answers; otherwise it shows the
+copy on this disk in `ui/dialogs/manualViewer.py`, rendered from its Markdown and scrolled to
+the heading. It is not handed to Windows: the program `.md` files open with may show the raw
+markup, and cannot be sent to a heading. The **Details** link under File Name Contains is the
+first view to ask for a section. Tests check that the manual has
+the section each link names, and that every `#section` link inside the manual leads to a
+heading.
+
 ## App icon
 
 The icon is the app in one picture: a photograph, a sun over two hills, with a magnifying glass

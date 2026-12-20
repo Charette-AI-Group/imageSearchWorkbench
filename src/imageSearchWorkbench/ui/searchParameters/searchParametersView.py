@@ -71,6 +71,7 @@ class SearchParametersView(ReportingView):
         self.sections = self.buildSections()
         self.folderSection.foldersChanged.connect(self.onFoldersChanged)
         self.lookForSection.submitted.connect(self.onStartSearch)
+        self.lookForSection.nameBox.manualRequested.connect(self.showManual)
         self.lookForSection.indexBar.statusMessage.connect(self.reportStatus)
         self.lookForSection.indexBar.errorMessage.connect(self.reportError)
         for section in self.sections:

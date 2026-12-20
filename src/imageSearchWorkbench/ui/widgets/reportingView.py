@@ -24,6 +24,9 @@ class ReportingView(QWidget):
     statusMessage = Signal(str)
     # Failures, as (title, whole message). Too long for a status bar by nature.
     errorMessage = Signal(str, str)
+    # A section of the user manual to open, named like its heading's anchor
+    # ("file-name-contains"); the window decides which copy shows it.
+    manualRequested = Signal(str)
 
     def reportStatus(self, message: str) -> None:
         self.statusMessage.emit(message)
@@ -37,3 +40,6 @@ class ReportingView(QWidget):
         """
         self.statusMessage.emit(headlineOf(message))
         self.errorMessage.emit(title, message)
+
+    def showManual(self, section: str) -> None:
+        self.manualRequested.emit(section)

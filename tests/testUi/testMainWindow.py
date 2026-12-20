@@ -166,17 +166,37 @@ def testNothingIsPublishedUntilTheAuthorSaysSo() -> None:
     assert appConfig.manualUrl == ""
 
 
-def testTheLocalCopyIsOpenedWhenNothingIsPublished(qtbot, monkeypatch) -> None:
+def testTheLocalCopyIsShownByTheAppWhenNothingIsPublished(qtbot, monkeypatch) -> None:
+    """Not handed to Windows, whose program for .md files may show the raw markup."""
     mainWindow = MainWindow()
     qtbot.addWidget(mainWindow)
     opened = openedUrls(monkeypatch)
 
     mainWindow.openManual(publishedIsReachable=False)
 
-    assert len(opened) == 1
-    assert opened[0].startswith("file:")
-    assert opened[0].endswith("README.md")
-    assert "local copy" in mainWindow.statusBar().currentMessage()
+    assert opened == []
+    viewer = mainWindow.manualViewer
+    assert viewer is not None and viewer.isVisible()
+    assert viewer.manualPath == appConfig.manualPath
+    assert "manual is open" in mainWindow.statusBar().currentMessage()
+    viewer.close()
+
+
+def testHelpUserManualOpensAtTheTopEvenAfterASection(qtbot, monkeypatch) -> None:
+    mainWindow = MainWindow()
+    qtbot.addWidget(mainWindow)
+    openedUrls(monkeypatch)
+    mainWindow.manualSection = "file-name-contains"
+    mainWindow.openManual(publishedIsReachable=False)
+    viewer = mainWindow.manualViewer
+    qtbot.waitUntil(lambda: viewer.browser.verticalScrollBar().value() > 0, timeout=3000)
+
+    mainWindow.manualSection = ""  # as onHelpManual sets it
+    mainWindow.openManual(publishedIsReachable=False)
+
+    qtbot.waitUntil(lambda: viewer.browser.verticalScrollBar().value() == 0, timeout=3000)
+    assert mainWindow.manualViewer is viewer  # one window, brought forward again
+    viewer.close()
 
 
 def testThePublishedCopyWinsWhenItAnswers(qtbot, monkeypatch) -> None:
@@ -343,3 +363,21 @@ def testRemovingASearchFolderTakesItsImagesOffTheResults(qtbot, tmp_path) -> Non
     assert results.filmStrip.images() == kept
     results.shutDown(5000)
     parameters.shutDown(5000)
+
+
+def testF1InTheManualTakesItBackToTheTop(qtbot, monkeypatch) -> None:
+    mainWindow = MainWindow()
+    qtbot.addWidget(mainWindow)
+    openedUrls(monkeypatch)
+    mainWindow.manualSection = "file-name-contains"
+    mainWindow.openManual(publishedIsReachable=False)
+    viewer = mainWindow.manualViewer
+    qtbot.waitUntil(lambda: viewer.browser.verticalScrollBar().value() > 0, timeout=3000)
+
+    assert mainWindow.manualAction in viewer.actions()
+    with qtbot.waitSignal(mainWindow.manualAction.triggered, timeout=3000):
+        qtbot.keyClick(viewer.browser, Qt.Key.Key_F1)
+
+    qtbot.waitUntil(lambda: mainWindow.manualWorker is None, timeout=5000)
+    qtbot.waitUntil(lambda: viewer.browser.verticalScrollBar().value() == 0, timeout=3000)
+    viewer.close()
