@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import pytest
+from PySide6.QtGui import QFontInfo
+from PySide6.QtWidgets import QFrame
 
 from imageSearchWorkbench.models.searchParameters import SearchKind, SearchParameters
-from imageSearchWorkbench.ui.searchParameters.fileNameBox import symbolsText
+from imageSearchWorkbench.services.fileNamePatternService import fileNameMatches
+from imageSearchWorkbench.ui.searchParameters.fileNameBox import nameSymbols
 from imageSearchWorkbench.ui.searchParameters.lookForSection import LookForSection
 
 
@@ -24,9 +27,37 @@ def testFileNameContainsComesFirst(section) -> None:
     assert section.nameBox.nameEdit.font().pointSizeF() > section.font().pointSizeF()
 
 
-def testTheSymbolsItTakesAreAlwaysInView(section) -> None:
-    assert section.nameBox.symbolsLabel.isVisible()
-    assert section.nameBox.symbolsLabel.text() == symbolsText
+def testTheSymbolsItTakesAreAlwaysInViewEachApart(section) -> None:
+    box = section.nameBox
+    assert box.symbolsRow.isVisible()
+    assert [key.text() for key in box.symbolKeys] == ["*", "?", ";"]
+    assert [meaning.text() for meaning in box.symbolMeanings] == [
+        "any characters", "one character", "or: either name matches"]
+    dividers = box.symbolsRow.findChildren(QFrame, "symbolDivider")
+    assert len(dividers) == 2  # between the three, not around them
+
+
+def testEachSymbolStandsOutFromWhatItDoes(section) -> None:
+    box = section.nameBox
+    for key, meaning in zip(box.symbolKeys, box.symbolMeanings, strict=True):
+        assert key.font().bold() and not meaning.font().bold()
+        assert key.font().pointSizeF() > meaning.font().pointSizeF()
+        assert QFontInfo(key.font()).fixedPitch()  # * ? ; each as wide as a letter
+
+
+def testEachSymbolsExampleIsWhatTheSearchDoes() -> None:
+    """The examples shown when pointing at a symbol, run through the real matching."""
+    examples = {
+        "*": [("Louise*Francois", "Louise and Francois 1998.jpg", True),
+              ("Louise*Francois", "Francois and Louise.jpg", False)],
+        "?": [("Gr?y", "Gray sky.jpg", True), ("Gr?y", "Grey sky.jpg", True)],
+        ";": [("Andy;Andie", "Andy at the lake.jpg", True),
+              ("Andy;Andie", "andie 2004.jpg", True)],
+    }
+    for symbol in nameSymbols:
+        for text, fileName, kept in examples[symbol.key]:
+            assert text in symbol.example
+            assert fileNameMatches(fileName, text) is kept, (text, fileName)
 
 
 def testTheFileNameTextIsTrimmedAndOptional(section) -> None:
