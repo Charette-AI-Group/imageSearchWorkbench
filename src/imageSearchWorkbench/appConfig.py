@@ -77,6 +77,13 @@ filmStripMinThumbnail = 80  # px
 thumbnailMemoryMegabytes = 256
 resultsSummaryWidth = 320  # px, the summary's column beside a horizontal row
 
+# File Name Contains. Its count of matching names waits for typing to pause; the
+# names it counts are listed once and reused while the search folders stay the
+# same, for this long, so a rename or a new file shows up soon enough.
+recentFileNames = 10  # names remembered for the Recent button, the latest first
+nameCountPauseMilliseconds = 400
+nameListLifetimeSeconds = 60.0
+
 # Search by text description: the models offered, first is the default. None is
 # wired up yet - they name what the Search Parameters tab lets you pick while
 # the search engines are being developed.

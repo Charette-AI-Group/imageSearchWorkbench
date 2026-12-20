@@ -1,0 +1,70 @@
+"""A large button that is one of several choices, with a line saying what it does.
+
+Cards in one exclusive QButtonGroup act as radio buttons that read better:
+the chosen one is outlined in the accent colour. A badge under the line marks
+a choice that is still being developed.
+"""
+
+from __future__ import annotations
+
+from PySide6.QtCore import QSize, Qt
+from PySide6.QtGui import QFont
+from PySide6.QtWidgets import QLabel, QPushButton, QSizePolicy, QVBoxLayout, QWidget
+
+from imageSearchWorkbench.ui.widgets.textTones import toneLabel
+
+cardStyle = """
+QPushButton#choiceCard {
+    border: 1px solid palette(mid); border-radius: 6px;
+    background: palette(base); padding: 0px;
+}
+QPushButton#choiceCard:hover { border-color: palette(highlight); }
+QPushButton#choiceCard:checked {
+    border: 2px solid palette(highlight); background: palette(alternate-base);
+}
+QPushButton#choiceCard:focus { border-color: palette(highlight); }
+"""
+
+
+class ChoiceCard(QPushButton):
+    def __init__(self, title: str, description: str, badge: str = "",
+                 parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setObjectName("choiceCard")
+        self.setCheckable(True)
+        self.setAutoExclusive(False)  # the group decides
+        self.setStyleSheet(cardStyle)
+        self.setAccessibleName(title)
+        self.setAccessibleDescription(f"{description}. {badge}".strip())
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+
+        self.titleLabel = QLabel(title)
+        font = QFont(self.titleLabel.font())
+        font.setBold(True)
+        self.titleLabel.setFont(font)
+        self.descriptionLabel = toneLabel(description, "muted")
+        self.badgeLabel = toneLabel(badge or " ", "accent")
+        small = QFont(self.badgeLabel.font())
+        small.setPointSizeF(small.pointSizeF() * 0.85)
+        self.badgeLabel.setFont(small)
+        policy = self.badgeLabel.sizePolicy()
+        policy.setRetainSizeWhenHidden(True)  # cards in a row stay the same height
+        self.badgeLabel.setSizePolicy(policy)
+        self.badgeLabel.setVisible(bool(badge))
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(10, 8, 10, 8)
+        layout.setSpacing(2)
+        for label in (self.titleLabel, self.descriptionLabel, self.badgeLabel):
+            label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+            label.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+            layout.addWidget(label)
+
+    def title(self) -> str:
+        return self.titleLabel.text()
+
+    def sizeHint(self) -> QSize:
+        return self.layout().sizeHint()
+
+    def minimumSizeHint(self) -> QSize:
+        return self.layout().minimumSize()

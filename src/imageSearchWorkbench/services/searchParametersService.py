@@ -16,13 +16,13 @@ from typing import Any
 
 from imageSearchWorkbench import appConfig
 from imageSearchWorkbench.models.searchParameters import (
-    DateExifCriteria,
     DateSource,
+    FilterCriteria,
     FolderCriteria,
+    SearchKind,
     SearchParameters,
     SimilarityCriteria,
     SimilarityMethod,
-    SimilarityMode,
     TextSearchCriteria,
 )
 from imageSearchWorkbench.services import settingsService
@@ -36,39 +36,49 @@ dateSourceLabels = {
     DateSource.exifTaken: "Date Taken (EXIF)",
     DateSource.fileModified: "File Modified",
 }
+# The kinds of search, by the names the Search Parameters tab gives them.
+kindLabels = {
+    SearchKind.anything: "Anything",
+    SearchKind.duplicates: "Duplicates",
+    SearchKind.similarTo: "Like an Image",
+    SearchKind.description: "Describe It",
+}
+
 similarityMethodLabels = {
     SimilarityMethod.perceptualHash: "Perceptual Hash",
     SimilarityMethod.aiEmbedding: "AI Image Embeddings",
 }
 
 
-def problemsWith(parameters: SearchParameters) -> list[str]:
-    """What stops this search from running, in the order the form shows it."""
+def problemsWith(parameters: SearchParameters, checkDisk: bool = True) -> list[str]:
+    """What stops this search from running, in the order the form shows it.
+
+    With `checkDisk` False, only what the form itself says is checked: no
+    folder or file is looked for, so it can run on every keystroke.
+    """
     problems: list[str] = []
     folder = parameters.folder
     if not folder.folders:
         problems.append("Add at least one search folder.")
-    missing = [str(path) for path in folder.folders if not path.is_dir()]
-    if missing:
-        problems.append("These folders do not exist: " + ", ".join(missing))
+    if checkDisk:
+        missing = [str(path) for path in folder.folders if not path.is_dir()]
+        if missing:
+            problems.append("These folders do not exist: " + ", ".join(missing))
     if not folder.extensions:
         problems.append("List at least one file type to search.")
 
-    dateExif = parameters.dateExif
-    if dateExif.enabled and dateExif.filterByDate and dateExif.fromDate > dateExif.toDate:
-        problems.append("The From date is after the To date.")
-
-    similarity = parameters.similarity
-    if similarity.enabled and similarity.mode == SimilarityMode.similarTo:
-        reference = similarity.referenceImage
+    if parameters.kind == SearchKind.similarTo:
+        reference = parameters.similarity.referenceImage
         if reference is None:
-            problems.append("Choose a reference image to find images similar to it.")
-        elif not reference.is_file():
-            problems.append(f"The reference image does not exist: {reference}")
-
-    text = parameters.textSearch
-    if text.enabled and not text.query.strip():
+            problems.append("Choose the image to find images like.")
+        elif checkDisk and not reference.is_file():
+            problems.append(f"The image to find images like does not exist: {reference}")
+    if parameters.kind == SearchKind.description and not parameters.textSearch.query.strip():
         problems.append("Type a description to search for.")
+
+    filters = parameters.filters
+    if filters.filterByDate and filters.fromDate > filters.toDate:
+        problems.append("The From date is after the To date.")
     return problems
 
 
@@ -101,36 +111,41 @@ def describe(parameters: SearchParameters) -> list[str]:
         f"Folders: {', '.join(str(p) for p in folder.folders) or '(none)'} {scope}",
         f"File types: {', '.join(folder.extensions)}",
     ]
-    dateExif = parameters.dateExif
-    if dateExif.enabled:
-        if dateExif.filterByDate:
-            lines.append(
-                f"{dateSourceLabels[dateExif.dateSource]} from "
-                f"{dateExif.fromDate.isoformat()} to {dateExif.toDate.isoformat()}"
-            )
-        if dateExif.cameraMake:
-            lines.append(f"Camera make contains \"{dateExif.cameraMake}\"")
-        if dateExif.cameraModel:
-            lines.append(f"Camera model contains \"{dateExif.cameraModel}\"")
-        if describeFileNameText(dateExif.fileNameText):
-            lines.append(describeFileNameText(dateExif.fileNameText))
-        if dateExif.requireGps:
-            lines.append("Only images with a GPS location")
-    similarity = parameters.similarity
-    if similarity.enabled:
-        method = similarityMethodLabels[similarity.method]
-        if similarity.mode == SimilarityMode.duplicates:
-            what = "Duplicate images"
-        else:
-            what = f"Images similar to {similarity.referenceImage}"
-        lines.append(f"{what}, {method}, at least {similarity.thresholdPercent}% alike")
-    text = parameters.textSearch
-    if text.enabled:
+    if describeFileNameText(parameters.fileNameText):
+        lines.append(describeFileNameText(parameters.fileNameText))
+    kindLine = describeKind(parameters)
+    if kindLine:
+        lines.append(kindLine)
+    filters = parameters.filters
+    if filters.filterByDate:
         lines.append(
-            f"Described as \"{text.query.strip()}\" using {modelNameOf(text)}, "
-            f"best {text.maxResults} matches"
+            f"{dateSourceLabels[filters.dateSource]} from "
+            f"{filters.fromDate.isoformat()} to {filters.toDate.isoformat()}"
         )
+    if filters.cameraMake:
+        lines.append(f"Camera make contains \"{filters.cameraMake}\"")
+    if filters.cameraModel:
+        lines.append(f"Camera model contains \"{filters.cameraModel}\"")
+    if filters.requireGps:
+        lines.append("Only images with a GPS location")
     return lines
+
+
+def describeKind(parameters: SearchParameters) -> str:
+    """What the images must look like, in a line; empty when they may look like anything."""
+    similarity = parameters.similarity
+    alike = (f"{similarityMethodLabels[similarity.method]}, "
+             f"at least {similarity.thresholdPercent}% alike")
+    match parameters.kind:
+        case SearchKind.duplicates:
+            return f"Duplicate images, {alike}"
+        case SearchKind.similarTo:
+            return f"Images like {similarity.referenceImage}, {alike}"
+        case SearchKind.description:
+            text = parameters.textSearch
+            return (f"Described as \"{text.query.strip()}\" using {modelNameOf(text)}, "
+                    f"best {text.maxResults} matches")
+    return ""
 
 
 def modelNameOf(text: TextSearchCriteria) -> str:
@@ -160,23 +175,59 @@ def fromJson(text: str) -> SearchParameters:
     Older settings files lack the options added since, and must still load.
     """
     data = json.loads(text)
-    return SearchParameters(
+    if "kind" not in data:
+        data = fromTickedSections(data)
+    parameters = SearchParameters(
         folder=build(FolderCriteria, data.get("folder"), {
             "folders": lambda v: [Path(p) for p in v],
             "extensions": tuple,
         }),
-        dateExif=build(DateExifCriteria, data.get("dateExif"), {
+        filters=build(FilterCriteria, data.get("filters"), {
             "dateSource": DateSource,
             "fromDate": datetime.date.fromisoformat,
             "toDate": datetime.date.fromisoformat,
         }),
         similarity=build(SimilarityCriteria, data.get("similarity"), {
-            "mode": SimilarityMode,
             "method": SimilarityMethod,
             "referenceImage": lambda v: Path(v) if v else None,
         }),
         textSearch=build(TextSearchCriteria, data.get("textSearch"), {}),
     )
+    fileNameText = data.get("fileNameText")
+    if isinstance(fileNameText, str):
+        parameters.fileNameText = fileNameText
+    try:
+        parameters.kind = SearchKind(data.get("kind"))
+    except ValueError:
+        logger.warning("Ignoring unreadable saved value for kind")
+    return parameters
+
+
+def fromTickedSections(data: dict[str, Any]) -> dict[str, Any]:
+    """A save from the form of ticked sections, in the shape of the three steps.
+
+    Then, Date and EXIF Data held File Name Contains, and its criteria applied
+    only while it was ticked; the first ticked of Similar or Duplicate Images
+    and Search by Text Description says what kind of search it was.
+    """
+    dateExif = data.get("dateExif")
+    dateExif = dict(dateExif) if isinstance(dateExif, dict) else {}
+    ticked = dateExif.get("enabled") is True
+    similarity = data.get("similarity") if isinstance(data.get("similarity"), dict) else {}
+    textSearch = data.get("textSearch") if isinstance(data.get("textSearch"), dict) else {}
+    if similarity.get("enabled") is True:
+        kind = (SearchKind.similarTo if similarity.get("mode") == "similarTo"
+                else SearchKind.duplicates)
+    elif textSearch.get("enabled") is True:
+        kind = SearchKind.description
+    else:
+        kind = SearchKind.anything
+    if not ticked:
+        for name, unset in (("filterByDate", False), ("cameraMake", ""),
+                            ("cameraModel", ""), ("requireGps", False)):
+            dateExif[name] = unset
+    return {**data, "kind": kind.value, "filters": dateExif,
+            "fileNameText": dateExif.get("fileNameText", "") if ticked else ""}
 
 
 def build(kind: type, values: Any, converters: dict[str, Any]) -> Any:

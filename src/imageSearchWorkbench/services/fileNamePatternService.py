@@ -63,9 +63,15 @@ def fileNameMatches(fileName: str, text: str) -> bool:
     return any(patternFor(alternative).search(name) for alternative in alternatives)
 
 
-def describeFileNameText(text: str) -> str:
-    """The criterion in words, for the results: File name contains "Andy" or "Andie"."""
+def quotedAlternatives(text: str) -> str:
+    """The alternatives typed, quoted: '"Andy", "Andie" or "Andrew"'; empty for none."""
     quoted = [f'"{alternative}"' for alternative in alternativesOf(text)]
     if len(quoted) > 1:
-        return f"File name contains {', '.join(quoted[:-1])} or {quoted[-1]}"
-    return f"File name contains {quoted[0]}" if quoted else ""
+        return f"{', '.join(quoted[:-1])} or {quoted[-1]}"
+    return quoted[0] if quoted else ""
+
+
+def describeFileNameText(text: str) -> str:
+    """The criterion in words, for the results: File name contains "Andy" or "Andie"."""
+    quoted = quotedAlternatives(text)
+    return f"File name contains {quoted}" if quoted else ""

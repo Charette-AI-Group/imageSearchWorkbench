@@ -10,8 +10,10 @@ from searchFixtures import everythingSet, withFolder
 
 from imageSearchWorkbench import appConfig
 from imageSearchWorkbench.models.searchParameters import (
+    DateSource,
+    SearchKind,
     SearchParameters,
-    SimilarityMode,
+    SimilarityMethod,
 )
 from imageSearchWorkbench.services import searchParametersService as service
 
@@ -38,20 +40,18 @@ def testNoFileTypesIsAProblem(tmp_path) -> None:
 
 def testABackwardDateRangeIsAProblemOnlyWhenFilteringByDate(tmp_path) -> None:
     parameters = withFolder(tmp_path)
-    parameters.dateExif.fromDate = datetime.date(2026, 5, 1)
-    parameters.dateExif.toDate = datetime.date(2026, 1, 1)
-    parameters.dateExif.enabled = True
+    parameters.filters.fromDate = datetime.date(2026, 5, 1)
+    parameters.filters.toDate = datetime.date(2026, 1, 1)
     assert service.problemsWith(parameters) == []
 
-    parameters.dateExif.filterByDate = True
+    parameters.filters.filterByDate = True
     assert service.problemsWith(parameters) == ["The From date is after the To date."]
 
 
-def testSimilarToNeedsAReferenceImageThatExists(tmp_path) -> None:
+def testLikeAnImageNeedsAnImageThatExists(tmp_path) -> None:
     parameters = withFolder(tmp_path)
-    parameters.similarity.enabled = True
-    parameters.similarity.mode = SimilarityMode.similarTo
-    assert "reference image" in service.problemsWith(parameters)[0]
+    parameters.kind = SearchKind.similarTo
+    assert service.problemsWith(parameters) == ["Choose the image to find images like."]
 
     parameters.similarity.referenceImage = tmp_path / "missing.jpg"
     assert "does not exist" in service.problemsWith(parameters)[0]
@@ -61,24 +61,33 @@ def testSimilarToNeedsAReferenceImageThatExists(tmp_path) -> None:
     assert service.problemsWith(parameters) == []
 
 
-def testDuplicatesNeedNoReferenceImage(tmp_path) -> None:
+def testDuplicatesNeedNoImage(tmp_path) -> None:
     parameters = withFolder(tmp_path)
-    parameters.similarity.enabled = True
+    parameters.kind = SearchKind.duplicates
     assert service.problemsWith(parameters) == []
 
 
-def testTextSearchNeedsADescription(tmp_path) -> None:
+def testDescribeItNeedsADescription(tmp_path) -> None:
     parameters = withFolder(tmp_path)
-    parameters.textSearch.enabled = True
+    parameters.kind = SearchKind.description
     parameters.textSearch.query = "   "
     assert service.problemsWith(parameters) == ["Type a description to search for."]
 
 
-def testADisabledCriterionIsNotChecked(tmp_path) -> None:
+def testOnlyTheChosenKindIsChecked(tmp_path) -> None:
     parameters = withFolder(tmp_path)
-    parameters.textSearch.query = ""
-    parameters.similarity.mode = SimilarityMode.similarTo
+    parameters.textSearch.query = ""  # Describe It is not the kind chosen
+    parameters.similarity.referenceImage = None  # nor is Like an Image
     assert service.problemsWith(parameters) == []
+
+
+def testTheFormAloneCanBeCheckedWithoutTouchingTheDisk(tmp_path) -> None:
+    """For the sentence beside Start Search, which follows every keystroke."""
+    parameters = withFolder(tmp_path / "gone")
+    parameters.kind = SearchKind.similarTo
+    parameters.similarity.referenceImage = tmp_path / "missing.jpg"
+    assert len(service.problemsWith(parameters)) == 2
+    assert service.problemsWith(parameters, checkDisk=False) == []
 
 
 def testFoldersAreListedInPathOrder() -> None:
@@ -106,12 +115,22 @@ def testDescribeListsOnlyTheCriteriaInUse(tmp_path) -> None:
     parameters = withFolder(tmp_path)
     assert len(service.describe(parameters)) == 2  # folders and file types
 
-    parameters.textSearch.enabled = True
+    parameters.kind = SearchKind.description
     parameters.textSearch.query = "a red canoe"
     lines = service.describe(parameters)
     assert len(lines) == 3
     assert "a red canoe" in lines[-1]
     assert appConfig.textSearchModels[0] in lines[-1]
+
+
+def testDescribeSaysEveryFilterSet(tmp_path) -> None:
+    lines = service.describe(everythingSet(tmp_path))
+    assert 'File name contains "IMG_20"' in lines
+    assert any(line.startswith("Images like") and "77% alike" in line for line in lines)
+    assert "File Modified from 2020-02-03 to 2021-04-05" in lines
+    assert 'Camera make contains "Canon"' in lines
+    assert 'Camera model contains "EOS R6"' in lines
+    assert "Only images with a GPS location" in lines
 
 
 def testParametersSurviveARestart(tmp_path) -> None:
@@ -133,9 +152,11 @@ def testAnOlderSaveMissingNewOptionsStillLoads(tmp_path) -> None:
 
 
 def testAnUnreadableValueFallsBackToItsDefault() -> None:
-    stored = json.dumps({"similarity": {"mode": "nonsense", "thresholdPercent": 60}})
+    stored = json.dumps({"kind": "nonsense",
+                         "similarity": {"method": "nonsense", "thresholdPercent": 60}})
     loaded = service.fromJson(stored)
-    assert loaded.similarity.mode == SimilarityMode.duplicates
+    assert loaded.kind == SearchKind.anything
+    assert loaded.similarity.method == SimilarityMethod.perceptualHash
     assert loaded.similarity.thresholdPercent == 60
 
 
@@ -148,18 +169,61 @@ def testACorruptSaveGivesTheDefaults() -> None:
 
 def testTheFileNameTextIsDescribedOnlyWhenGiven(tmp_path) -> None:
     parameters = withFolder(tmp_path)
-    parameters.dateExif.enabled = True
     assert not any("File name" in line for line in service.describe(parameters))
 
-    parameters.dateExif.fileNameText = "2041"
+    parameters.fileNameText = "2041"
     assert 'File name contains "2041"' in service.describe(parameters)
 
-    parameters.dateExif.fileNameText = " ; "  # nothing but separators: no criterion
+    parameters.fileNameText = " ; "  # nothing but separators: no criterion
     assert not any("File name" in line for line in service.describe(parameters))
 
 
-def testASaveFromBeforeTheFileNameFieldStillLoads(tmp_path) -> None:
-    stored = json.dumps({"dateExif": {"enabled": True, "cameraMake": "Canon"}})
-    loaded = service.fromJson(stored)
-    assert loaded.dateExif.cameraMake == "Canon"
-    assert loaded.dateExif.fileNameText == ""
+# A save from the form of ticked sections, before the three steps.
+def tickedSave(dateExif: dict, similarity: dict | None = None,
+               textSearch: dict | None = None) -> str:
+    return json.dumps({"folder": {"folders": ["D:/photos"]}, "dateExif": dateExif,
+                       "similarity": similarity or {}, "textSearch": textSearch or {}})
+
+
+def testATickedDateAndExifSectionKeepsItsNameAndFilters() -> None:
+    loaded = service.fromJson(tickedSave({
+        "enabled": True, "fileNameText": "Andy;Andie", "cameraMake": "Canon",
+        "filterByDate": True, "dateSource": "fileModified",
+        "fromDate": "2004-01-01", "toDate": "2004-12-31", "requireGps": True}))
+    assert loaded.fileNameText == "Andy;Andie"
+    filters = loaded.filters
+    assert filters.cameraMake == "Canon" and filters.requireGps and filters.filterByDate
+    assert filters.dateSource == DateSource.fileModified
+    assert filters.fromDate == datetime.date(2004, 1, 1)
+    assert loaded.kind == SearchKind.anything
+
+
+def testAnUntickedSectionLoadsAsTheSearchItRan() -> None:
+    """Its values were greyed out and not applied, so they stay out."""
+    loaded = service.fromJson(tickedSave({
+        "enabled": False, "fileNameText": "Andy", "cameraMake": "Canon",
+        "filterByDate": True, "requireGps": True}))
+    assert loaded.fileNameText == ""
+    assert loaded.filters.cameraMake == ""
+    assert not loaded.filters.filterByDate and not loaded.filters.requireGps
+
+
+def testTheTickedSearchSectionBecomesTheKind() -> None:
+    def kindOf(similarity: dict, textSearch: dict) -> SearchKind:
+        return service.fromJson(tickedSave({}, similarity, textSearch)).kind
+
+    assert kindOf({"enabled": True, "mode": "duplicates"}, {}) == SearchKind.duplicates
+    assert kindOf({"enabled": True, "mode": "similarTo"}, {}) == SearchKind.similarTo
+    assert kindOf({"enabled": False}, {"enabled": True}) == SearchKind.description
+    assert kindOf({"enabled": False, "mode": "similarTo"}, {}) == SearchKind.anything
+
+
+def testTheOptionsOfTheOldSectionsCarryOver() -> None:
+    loaded = service.fromJson(tickedSave(
+        {}, {"enabled": True, "referenceImage": "D:/ref.jpg", "method": "aiEmbedding",
+             "thresholdPercent": 70},
+        {"query": "dog", "maxResults": 9}))
+    assert loaded.similarity.referenceImage == Path("D:/ref.jpg")
+    assert loaded.similarity.method == SimilarityMethod.aiEmbedding
+    assert loaded.similarity.thresholdPercent == 70
+    assert loaded.textSearch.query == "dog" and loaded.textSearch.maxResults == 9

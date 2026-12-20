@@ -1,9 +1,13 @@
 """What a search asks for - plain data, no Qt.
 
-One dataclass per kind of criterion, gathered in SearchParameters. To add a new
-search option: give it a dataclass here (with `enabled`), a field on
-SearchParameters, a section widget under ui/searchParameters/, and any checks
-in services/searchParametersService.py.
+The tab asks three things, in order: where to look (FolderCriteria), what to
+look for (the file name, and one SearchKind with its options), and what to
+narrow it down by (FilterCriteria). Every criterion is in force once it says
+something: an empty name, no date range or no camera leaves every image in.
+
+To add a search option: give it a field or dataclass here, a control in the
+step it belongs to under ui/searchParameters/, and any checks in
+services/searchParametersService.py.
 """
 
 from __future__ import annotations
@@ -25,9 +29,13 @@ class DateSource(StrEnum):
     fileModified = "fileModified"
 
 
-class SimilarityMode(StrEnum):
+class SearchKind(StrEnum):
+    """What the images must look like, besides their name: one kind per search."""
+
+    anything = "anything"  # no condition on what the picture shows
     duplicates = "duplicates"  # groups of near-identical images within the folders
     similarTo = "similarTo"  # images that look like one reference image
+    description = "description"  # images matching words, through an AI model
 
 
 class SimilarityMethod(StrEnum):
@@ -43,8 +51,9 @@ class FolderCriteria:
 
 
 @dataclass
-class DateExifCriteria:
-    enabled: bool = False
+class FilterCriteria:
+    """Step 3, Narrow It Down: each filter applies once it is set."""
+
     filterByDate: bool = False
     dateSource: DateSource = DateSource.exifTaken
     fromDate: datetime.date = field(
@@ -53,15 +62,13 @@ class DateExifCriteria:
     toDate: datetime.date = field(default_factory=datetime.date.today)
     cameraMake: str = ""  # matched as "contains", case ignored
     cameraModel: str = ""
-    # A whole file name or any part of one, matched as "contains", case ignored.
-    fileNameText: str = ""
     requireGps: bool = False
 
 
 @dataclass
 class SimilarityCriteria:
-    enabled: bool = False
-    mode: SimilarityMode = SimilarityMode.duplicates
+    """The options of Duplicates and Like an Image."""
+
     referenceImage: Path | None = None
     method: SimilarityMethod = SimilarityMethod.perceptualHash
     thresholdPercent: int = 90
@@ -69,7 +76,8 @@ class SimilarityCriteria:
 
 @dataclass
 class TextSearchCriteria:
-    enabled: bool = False
+    """The options of Describe It."""
+
     query: str = ""
     modelName: str = field(default_factory=lambda: appConfig.textSearchModels[0])
     maxResults: int = 50
@@ -78,6 +86,9 @@ class TextSearchCriteria:
 @dataclass
 class SearchParameters:
     folder: FolderCriteria = field(default_factory=FolderCriteria)
-    dateExif: DateExifCriteria = field(default_factory=DateExifCriteria)
+    # A whole file name or any part of one, with * ? and ; (fileNamePatternService).
+    fileNameText: str = ""
+    kind: SearchKind = SearchKind.anything
+    filters: FilterCriteria = field(default_factory=FilterCriteria)
     similarity: SimilarityCriteria = field(default_factory=SimilarityCriteria)
     textSearch: TextSearchCriteria = field(default_factory=TextSearchCriteria)

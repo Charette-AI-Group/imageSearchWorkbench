@@ -9,9 +9,9 @@ from PySide6.QtGui import QColor, QImage
 
 from imageSearchWorkbench.models.searchParameters import (
     DateSource,
+    SearchKind,
     SearchParameters,
     SimilarityMethod,
-    SimilarityMode,
 )
 
 
@@ -22,24 +22,25 @@ def withFolder(folder: Path) -> SearchParameters:
 
 
 def everythingSet(tmp_path) -> SearchParameters:
+    """Every field away from its default, so a round trip that drops one shows."""
     parameters = withFolder(tmp_path)
     parameters.folder.includeSubfolders = False
     parameters.folder.extensions = ("png",)
-    dateExif = parameters.dateExif
-    dateExif.enabled = dateExif.filterByDate = dateExif.requireGps = True
-    dateExif.dateSource = DateSource.fileModified
-    dateExif.fromDate = datetime.date(2020, 2, 3)
-    dateExif.toDate = datetime.date(2021, 4, 5)
-    dateExif.cameraMake = "Canon"
-    dateExif.fileNameText = "IMG_20"
+    parameters.fileNameText = "IMG_20"
+    parameters.kind = SearchKind.similarTo
+    filters = parameters.filters
+    filters.filterByDate = filters.requireGps = True
+    filters.dateSource = DateSource.fileModified
+    filters.fromDate = datetime.date(2020, 2, 3)
+    filters.toDate = datetime.date(2021, 4, 5)
+    filters.cameraMake = "Canon"
+    filters.cameraModel = "EOS R6"
     similarity = parameters.similarity
-    similarity.enabled = True
-    similarity.mode = SimilarityMode.similarTo
     similarity.referenceImage = tmp_path / "ref.jpg"
     similarity.method = SimilarityMethod.aiEmbedding
     similarity.thresholdPercent = 77
-    parameters.textSearch.enabled = True
     parameters.textSearch.query = "dog"
+    parameters.textSearch.modelName = "SigLIP So400m (Local)"
     parameters.textSearch.maxResults = 12
     return parameters
 

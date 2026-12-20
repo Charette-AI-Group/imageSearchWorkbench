@@ -3,8 +3,8 @@
 What it applies today: the search folders (with or without subfolders), the
 file types, File Name Contains, and a date range on the file's modified date.
 The EXIF criteria (date taken, camera, GPS) need an imaging library to read
-the tags, and similar-image and text-description searches need their engines;
-while they are missing, a ticked criterion is listed in `notApplied` rather
+the tags, and Duplicates, Like an Image and Describe It need their engines;
+while they are missing, a criterion asked for is listed in `notApplied` rather
 than silently ignored, so a result is never mistaken for a filtered one.
 
 Walking folders is slow I/O, so this runs on SearchWorker's thread; it checks
@@ -21,29 +21,27 @@ from pathlib import Path
 
 from imageSearchWorkbench import appConfig
 from imageSearchWorkbench.models.searchOutcome import SearchOutcome
-from imageSearchWorkbench.models.searchParameters import DateSource, SearchParameters
+from imageSearchWorkbench.models.searchParameters import DateSource, SearchKind, SearchParameters
 from imageSearchWorkbench.services.fileNamePatternService import fileNameMatches
+from imageSearchWorkbench.services.searchParametersService import kindLabels
 
 logger = logging.getLogger(__name__)
 
 
 def notAppliedYet(parameters: SearchParameters) -> list[str]:
-    """The ticked criteria this search cannot apply yet."""
+    """The criteria asked for that this search cannot apply yet."""
     labels: list[str] = []
-    dateExif = parameters.dateExif
-    if dateExif.enabled:
-        if dateExif.filterByDate and dateExif.dateSource == DateSource.exifTaken:
-            labels.append("Date Taken (EXIF)")
-        if dateExif.cameraMake:
-            labels.append("Camera Make")
-        if dateExif.cameraModel:
-            labels.append("Camera Model")
-        if dateExif.requireGps:
-            labels.append("GPS Location")
-    if parameters.similarity.enabled:
-        labels.append("Similar or Duplicate Images")
-    if parameters.textSearch.enabled:
-        labels.append("Search by Text Description")
+    if parameters.kind != SearchKind.anything:
+        labels.append(kindLabels[parameters.kind])
+    filters = parameters.filters
+    if filters.filterByDate and filters.dateSource == DateSource.exifTaken:
+        labels.append("Date Taken (EXIF)")
+    if filters.cameraMake:
+        labels.append("Camera Make")
+    if filters.cameraModel:
+        labels.append("Camera Model")
+    if filters.requireGps:
+        labels.append("GPS Location")
     return labels
 
 
@@ -121,14 +119,12 @@ def matches(path: Path, parameters: SearchParameters) -> bool:
     """Whether one file passes every criterion this search applies."""
     if path.suffix.lstrip(".").lower() not in parameters.folder.extensions:
         return False
-    dateExif = parameters.dateExif
-    if not dateExif.enabled:
-        return True
-    if not fileNameMatches(path.name, dateExif.fileNameText):
+    if not fileNameMatches(path.name, parameters.fileNameText):
         return False
-    if dateExif.filterByDate and dateExif.dateSource == DateSource.fileModified:
+    filters = parameters.filters
+    if filters.filterByDate and filters.dateSource == DateSource.fileModified:
         modified = modifiedDate(path)
-        if modified is None or not dateExif.fromDate <= modified <= dateExif.toDate:
+        if modified is None or not filters.fromDate <= modified <= filters.toDate:
             return False
     return True
 

@@ -1,7 +1,17 @@
-"""The Search Parameters tab: every search option, and the Start Search button.
+"""The Search Parameters tab: three numbered steps, and the Start Search button.
 
-To add a search option, write a SearchSection for it and add it to
-`buildSections` - the tab loads, reads and resets every section the same way.
+1. Where to Look: the search folders.
+2. What to Look For: File Name Contains, then one kind of search.
+3. Narrow It Down: optional filters by date, camera and location.
+
+Beside Start Search, a sentence says what the search will do, or what it
+still needs, and follows every change. Under File Name Contains, a count says
+how many images the name keeps; both are worked out off the interface thread
+by NameCounter, once changes pause.
+
+To add a search option, put its control in the step it belongs to; to add a
+step, write a SearchSection and add it to `buildSections` - the tab loads,
+reads and resets every section the same way.
 
 The form is remembered between sessions: saved when a search starts, when the
 search folders change, and when the app closes. The saved folders are checked
@@ -12,7 +22,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QPushButton,
@@ -21,15 +31,27 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from imageSearchWorkbench import appConfig
 from imageSearchWorkbench.models.searchParameters import SearchParameters
-from imageSearchWorkbench.services import folderCheckService, searchParametersService
+from imageSearchWorkbench.services import (
+    folderCheckService,
+    recentNamesService,
+    searchParametersService,
+    searchSummaryService,
+)
 from imageSearchWorkbench.services.folderCheckService import FolderCheckWorker
-from imageSearchWorkbench.ui.searchParameters.dateExifSection import DateExifSection
+from imageSearchWorkbench.services.nameCountService import (
+    NameCount,
+    NameCounter,
+    describeNameCount,
+)
+from imageSearchWorkbench.ui.searchParameters.fileNameBox import countingText
 from imageSearchWorkbench.ui.searchParameters.folderSection import FolderSection
+from imageSearchWorkbench.ui.searchParameters.lookForSection import LookForSection
+from imageSearchWorkbench.ui.searchParameters.narrowSection import NarrowSection
 from imageSearchWorkbench.ui.searchParameters.searchSection import SearchSection
-from imageSearchWorkbench.ui.searchParameters.similaritySection import SimilaritySection
-from imageSearchWorkbench.ui.searchParameters.textSearchSection import TextSearchSection
 from imageSearchWorkbench.ui.widgets.reportingView import ReportingView
+from imageSearchWorkbench.ui.widgets.textTones import toneLabel
 
 
 class SearchParametersView(ReportingView):
@@ -45,14 +67,26 @@ class SearchParametersView(ReportingView):
         super().__init__(parent)
         self.folderCheckWorker: FolderCheckWorker | None = None
         self.folderCheckCount = 0
+        self.loading = False
         self.sections = self.buildSections()
         self.folderSection.foldersChanged.connect(self.onFoldersChanged)
+        self.lookForSection.submitted.connect(self.onStartSearch)
+        for section in self.sections:
+            section.changed.connect(self.onFormChanged)
+
+        self.nameCounter = NameCounter(self)
+        self.nameCounter.counted.connect(self.onNameCounted)
+        self.countTimer = QTimer(self)
+        self.countTimer.setSingleShot(True)
+        self.countTimer.setInterval(appConfig.nameCountPauseMilliseconds)
+        self.countTimer.timeout.connect(self.requestNameCount)
 
         content = QWidget()
         contentLayout = QVBoxLayout(content)
+        contentLayout.setSpacing(12)
         for section in self.sections:
             contentLayout.addWidget(section)
-        contentLayout.addStretch()
+        contentLayout.addStretch(1)  # the room left goes below the steps, not into them
 
         scrollArea = QScrollArea()
         scrollArea.setWidgetResizable(True)
@@ -61,13 +95,19 @@ class SearchParametersView(ReportingView):
 
         self.resetButton = QPushButton("Reset to Defaults")
         self.resetButton.clicked.connect(self.onReset)
+        self.summaryLabel = toneLabel("", "normal", wrap=True)
+        self.summaryLabel.setObjectName("searchSummaryLabel")
+        self.summaryLabel.setTextFormat(Qt.TextFormat.PlainText)
         self.startSearchButton = QPushButton("Start Search")
         self.startSearchButton.setObjectName("startSearchButton")
         self.startSearchButton.setDefault(True)
+        self.startSearchButton.setMinimumHeight(
+            self.startSearchButton.sizeHint().height() + 8)
         self.startSearchButton.clicked.connect(self.onStartSearch)
         buttonRow = QHBoxLayout()
+        buttonRow.setSpacing(12)
         buttonRow.addWidget(self.resetButton)
-        buttonRow.addStretch()
+        buttonRow.addWidget(self.summaryLabel, 1)
         buttonRow.addWidget(self.startSearchButton)
 
         layout = QVBoxLayout(self)
@@ -78,15 +118,43 @@ class SearchParametersView(ReportingView):
 
     def buildSections(self) -> list[SearchSection]:
         self.folderSection = FolderSection()
-        self.dateExifSection = DateExifSection()
-        self.similaritySection = SimilaritySection()
-        self.textSearchSection = TextSearchSection()
-        return [self.folderSection, self.dateExifSection,
-                self.similaritySection, self.textSearchSection]
+        self.lookForSection = LookForSection()
+        self.narrowSection = NarrowSection()
+        return [self.folderSection, self.lookForSection, self.narrowSection]
 
     def loadParameters(self, parameters: SearchParameters) -> None:
+        self.loading = True
         for section in self.sections:
             section.loadFrom(parameters)
+        self.loading = False
+        self.refreshSummary()
+        self.requestNameCount()
+
+    def onFormChanged(self) -> None:
+        if self.loading:
+            return  # once, when everything is in place
+        self.refreshSummary()
+        self.countTimer.start()
+
+    def refreshSummary(self) -> None:
+        parameters = self.parameters()
+        total = self.nameCounter.totalFor(parameters.folder)
+        self.summaryLabel.setText(searchSummaryService.summarize(parameters, total))
+
+    def requestNameCount(self) -> None:
+        """Count the images File Name Contains keeps, unless that is done or under way."""
+        self.countTimer.stop()
+        parameters = self.parameters()
+        if not parameters.folder.folders:
+            self.lookForSection.nameBox.showCount("")
+            return
+        self.nameCounter.want(parameters.folder, parameters.fileNameText)
+        if self.nameCounter.lastCount is None:
+            self.lookForSection.nameBox.showCount(countingText)
+
+    def onNameCounted(self, count: NameCount) -> None:
+        self.lookForSection.nameBox.showCount(describeNameCount(count))
+        self.refreshSummary()
 
     def parameters(self) -> SearchParameters:
         """What the form says now."""
@@ -125,7 +193,9 @@ class SearchParametersView(ReportingView):
     def shutDown(self, waitMilliseconds: int) -> None:
         """Called as the app closes: keep the form, and let a check or count in flight end."""
         self.saveParameters()
+        self.countTimer.stop()
         self.folderSection.shutDown(waitMilliseconds)
+        self.nameCounter.shutDown(waitMilliseconds)
         if self.folderCheckWorker is not None:
             # A thread running into interpreter shutdown turns a clean exit into a crash.
             self.folderCheckWorker.wait(waitMilliseconds)
@@ -148,4 +218,6 @@ class SearchParametersView(ReportingView):
             self.reportStatus(problems[0] + more)
             return
         searchParametersService.saveParameters(parameters)
+        if parameters.fileNameText:
+            recentNamesService.rememberName(parameters.fileNameText)
         self.searchRequested.emit(parameters)

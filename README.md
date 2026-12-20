@@ -54,9 +54,23 @@ The window is a `FullWidthTabWidget` (`ui/widgets/`), with the open tab highligh
 by `ui/widgets/tabStyling.py`: the open tab is bold, has an accent bar along its top
 in the palette's highlight colour, and opens into its page.
 
-- **Search Parameters** (`ui/searchParameters/searchParametersView.py`): one section per
-  kind of search. **Start Search** checks the parameters (`services/searchParametersService.py`),
-  remembers them for the next launch, and hands them to the results tab. Search folders
+- **Search Parameters** (`ui/searchParameters/searchParametersView.py`): three numbered
+  steps, each a `SearchSection` card - **1 Where to Look** (`folderSection.py`), **2 What to
+  Look For** (`lookForSection.py`) and **3 Narrow It Down** (`narrowSection.py`). Step 2 opens
+  with File Name Contains (`fileNameBox.py`), the one field every kind of search uses, then
+  one `ChoiceCard` (`ui/widgets/choiceCard.py`) per `SearchKind`: Anything, Duplicates, Like an
+  Image (`similarityPanel.py`) and Describe It (`descriptionPanel.py`); only the chosen card's
+  options show. Options a first search does not need, and each filter of step 3, fold away in
+  a `FoldingSection` (`ui/widgets/foldingSection.py`); a filter's folded line says what it is
+  set to (`services/searchSummaryService.py`). Beside **Start Search** a sentence from
+  `searchSummaryService.summarize` says what the search will do or what it still needs. Under
+  File Name Contains, `NameCounter` (`services/nameCountService.py`) counts the matching
+  images on a thread once changes pause, reusing the folders' names for
+  `nameListLifetimeSeconds`; Enter starts the search, and **Recent** offers the names last
+  searched for (`services/recentNamesService.py`). **Start Search** checks the parameters
+  (`services/searchParametersService.py`), remembers them for the next launch, and hands them
+  to the results tab. A save from the earlier form of ticked sections loads as the search it
+  ran (`fromTickedSections`). Search folders
   are picked with `ui/dialogs/folderPicker.py`, which takes several at once (Ctrl-click,
   Shift-click). On Windows it opens the system's own folder dialog through COM (`ctypes`),
   since Qt's native folder dialog returns only one folder; elsewhere, or if that fails, it
@@ -88,7 +102,7 @@ in the palette's highlight colour, and opens into its page.
   background and reports a refusal in a dialog.
 
 `imageSearchService` applies the folders, file types, File Name Contains and the
-file-modified date today. File Name Contains takes `*`, `?` and `;` alternatives;
+file-modified date today; the kinds other than Anything are not applied yet. File Name Contains takes `*`, `?` and `;` alternatives;
 `fileNamePatternService` turns them into regular expressions, everything else literal. Criteria it cannot apply yet are listed in
 `notAppliedYet`; take a criterion off that list when its engine lands.
 
@@ -117,12 +131,15 @@ A test fails if the drawing was changed and the icon not redrawn.
 
 The app is a development platform, so each option is self-contained:
 
-1. **Model**: add a dataclass with an `enabled` field to `models/searchParameters.py`,
-   and a field for it on `SearchParameters`.
-2. **Service**: add its checks to `problemsWith`, its summary line to `describe`, and a
-   converter in `fromJson` for any field that is not a plain JSON value.
-3. **UI**: write a `SearchSection` subclass under `ui/searchParameters/`, with `loadFrom`
-   and `applyTo`, and add it to `SearchParametersView.buildSections`.
+1. **Model**: add a field (or a dataclass) to `models/searchParameters.py`, on the criteria
+   of the step it belongs to. A filter applies once it is set: give it a value that means
+   "any". A new kind of search is a new `SearchKind`, with its label in `kindLabels`.
+2. **Service**: add its checks to `problemsWith` (with `checkDisk` for any that touch the
+   disk), its line to `describe`, its words to `searchSummaryService`, and a converter in
+   `fromJson` for any field that is not a plain JSON value.
+3. **UI**: add its control to its step under `ui/searchParameters/`, read and written in
+   that section's `loadFrom` and `applyTo`, and connected to the section's `changed`. A new
+   kind gets a card in `LookForSection` and, if it has options, a panel in its stack.
 4. **Tests**: extend `tests/searchFixtures.py::everythingSet`; the round-trip tests then
    cover the new controls and their persistence.
 

@@ -296,14 +296,13 @@ def testTheSavedFoldersAreCheckedWhenTheAppOpens(qtbot, tmp_path) -> None:
 def testClosingKeepsTheSearchFormForNextTime(qtbot, tmp_path) -> None:
     first = MainWindow()
     qtbot.addWidget(first)
-    first.searchParametersView.dateExifSection.setChecked(True)
-    first.searchParametersView.dateExifSection.cameraMakeEdit.setText("Fujifilm")
+    first.searchParametersView.narrowSection.cameraMakeEdit.setText("Fujifilm")
     first.close()
 
     reopened = MainWindow()
     qtbot.addWidget(reopened)
 
-    assert reopened.searchParametersView.parameters().dateExif.cameraMake == "Fujifilm"
+    assert reopened.searchParametersView.parameters().filters.cameraMake == "Fujifilm"
 
 
 def testClearingTheSearchFoldersClearsTheirResults(qtbot, tmp_path) -> None:

@@ -10,6 +10,7 @@ from searchFixtures import makeImages, withFolder
 
 from imageSearchWorkbench import appConfig
 from imageSearchWorkbench.models.searchOutcome import SearchOutcome
+from imageSearchWorkbench.models.searchParameters import SearchKind
 from imageSearchWorkbench.ui.searchResults.searchResultsView import SearchResultsView
 
 
@@ -75,14 +76,14 @@ def testNothingFoundSaysSoAndHidesTheStrip(qtbot, views, tmp_path) -> None:
 def testCriteriaNotAppliedYetAreSaid(qtbot, views, tmp_path) -> None:
     makeImages(tmp_path, "a.png")
     parameters = withFolder(tmp_path)
-    parameters.similarity.enabled = True
+    parameters.kind = SearchKind.duplicates
     view = makeView(qtbot, views)
 
     view.showSearch(parameters)
     waitForSearch(qtbot, view)
 
     assert "Not applied yet" in view.summaryLabel.text()
-    assert "Similar or Duplicate Images" in view.summaryLabel.text()
+    assert "Duplicates" in view.summaryLabel.text()
 
 
 def testANewSearchReplacesTheOldOne(qtbot, views, tmp_path) -> None:

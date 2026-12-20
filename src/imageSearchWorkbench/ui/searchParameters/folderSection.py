@@ -1,4 +1,4 @@
-"""Search Folders: where to look, and which files count as images.
+"""Step 1, Where to Look: the search folders, and which files count as images.
 
 A folder found missing when the app opened stays in the list, marked, so a
 drive that is only unplugged for now keeps its place; Remove Missing drops
@@ -16,7 +16,8 @@ Shift-click the first and last of a run.
 
 Next to each folder, Images Found says how many files of each type it holds,
 counted off the interface thread (FolderCounter). Counts follow File Types and
-Include Subfolders, so changing either counts again.
+Include Subfolders, so changing either counts again. File Types sits under
+More Options: the usual image types are listed already.
 """
 
 from __future__ import annotations
@@ -56,6 +57,7 @@ from imageSearchWorkbench.ui.searchParameters.folderTable import (
     folderColumn,
 )
 from imageSearchWorkbench.ui.searchParameters.searchSection import SearchSection
+from imageSearchWorkbench.ui.widgets.foldingSection import FoldingSection
 
 changeTip = ("Double-click to change this folder, or pick subfolders or a parent folder. "
              "Ctrl-click picks several folders, Shift-click a run of them.")
@@ -72,7 +74,7 @@ class FolderSection(SearchSection):
     foldersChanged = Signal()
 
     def __init__(self, parent: QWidget | None = None) -> None:
-        super().__init__("Search Folders", optional=False, parent=parent)
+        super().__init__(1, "Where to Look", parent=parent)
         self.missing: set[str] = set()
         self.loading = False
 
@@ -108,14 +110,15 @@ class FolderSection(SearchSection):
         self.extensionsEdit = QLineEdit()
         self.extensionsEdit.setObjectName("extensionsEdit")
         self.extensionsEdit.setToolTip("File extensions to search, separated by commas.")
+        options = QWidget()
+        optionsForm = QFormLayout(options)
+        optionsForm.setContentsMargins(0, 0, 0, 0)
+        optionsForm.addRow("File Types:", self.extensionsEdit)
+        self.moreOptions = FoldingSection("More Options", options)
 
-        form = QFormLayout()
-        form.addRow(self.subfoldersCheck)
-        form.addRow("File Types:", self.extensionsEdit)
-
-        layout = QVBoxLayout(self)
-        layout.addLayout(listRow)
-        layout.addLayout(form)
+        self.bodyLayout.addLayout(listRow)
+        self.bodyLayout.addWidget(self.subfoldersCheck)
+        self.bodyLayout.addWidget(self.moreOptions)
 
         self.counter = FolderCounter(self)
         self.counter.counted.connect(self.showCount)
@@ -125,6 +128,9 @@ class FolderSection(SearchSection):
         self.fileTypesTimer.timeout.connect(self.refreshCounts)
         self.extensionsEdit.textChanged.connect(self.fileTypesTimer.start)
         self.subfoldersCheck.toggled.connect(self.refreshCounts)
+        for signal in (self.foldersChanged, self.subfoldersCheck.toggled,
+                       self.extensionsEdit.textChanged):
+            signal.connect(self.changed)
         self.updateButtons()
 
     def folders(self) -> list[Path]:

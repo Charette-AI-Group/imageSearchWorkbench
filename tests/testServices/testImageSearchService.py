@@ -8,7 +8,7 @@ from pathlib import Path
 
 from searchFixtures import withFolder
 
-from imageSearchWorkbench.models.searchParameters import DateSource
+from imageSearchWorkbench.models.searchParameters import DateSource, SearchKind
 from imageSearchWorkbench.services import imageSearchService as search
 
 
@@ -58,14 +58,14 @@ def testOverlappingFoldersListAnImageOnce(tmp_path) -> None:
     assert outcome.images == [deep] and outcome.matchedCount == 1
 
 
-def testFileNameContainsAppliesWhenItsSectionIsOn(tmp_path) -> None:
+def testFileNameContainsAppliesWhateverElseIsAsked(tmp_path) -> None:
+    """It is no longer one field of a section that had to be ticked."""
     wanted = touch(tmp_path / "IMG_2041.jpg")
     touch(tmp_path / "IMG_3000.jpg")
     parameters = withFolder(tmp_path)
-    parameters.dateExif.fileNameText = "2041"
-    assert len(search.findImages(parameters).images) == 2  # section off: not applied
+    assert len(search.findImages(parameters).images) == 2  # empty: any name
 
-    parameters.dateExif.enabled = True
+    parameters.fileNameText = "2041"
     assert search.findImages(parameters).images == [wanted]
 
 
@@ -75,11 +75,10 @@ def testFileNameContainsTakesWildcardsAndAlternatives(tmp_path) -> None:
     both = touch(tmp_path / "Louise and Francois.jpg")
     touch(tmp_path / "Francois and Louise.jpg")
     parameters = withFolder(tmp_path)
-    parameters.dateExif.enabled = True
 
-    parameters.dateExif.fileNameText = "Andy;Andie"
+    parameters.fileNameText = "Andy;Andie"
     assert search.findImages(parameters).images == [andie, andy]  # in name order
-    parameters.dateExif.fileNameText = "Louise*Francois"
+    parameters.fileNameText = "Louise*Francois"
     assert search.findImages(parameters).images == [both]
 
 
@@ -88,27 +87,33 @@ def testTheModifiedDateRangeIsInclusive(tmp_path) -> None:
     last = touch(tmp_path / "last.jpg", datetime.date(2026, 3, 31))
     touch(tmp_path / "after.jpg", datetime.date(2026, 4, 1))
     parameters = withFolder(tmp_path)
-    dateExif = parameters.dateExif
-    dateExif.enabled = dateExif.filterByDate = True
-    dateExif.dateSource = DateSource.fileModified
-    dateExif.fromDate, dateExif.toDate = datetime.date(2026, 3, 1), datetime.date(2026, 3, 31)
+    filters = parameters.filters
+    filters.filterByDate = True
+    filters.dateSource = DateSource.fileModified
+    filters.fromDate, filters.toDate = datetime.date(2026, 3, 1), datetime.date(2026, 3, 31)
 
     assert search.findImages(parameters).images == [first, last]
 
 
-def testTickedCriteriaThatCannotBeAppliedYetAreListed(tmp_path) -> None:
+def testCriteriaThatCannotBeAppliedYetAreListed(tmp_path) -> None:
     parameters = withFolder(tmp_path)
     assert search.findImages(parameters).notApplied == []
 
-    parameters.dateExif.enabled = parameters.dateExif.filterByDate = True
-    parameters.dateExif.cameraMake = "Canon"
-    parameters.similarity.enabled = True
-    parameters.textSearch.enabled = True
+    parameters.filters.filterByDate = True
+    parameters.filters.cameraMake = "Canon"
+    parameters.kind = SearchKind.similarTo
 
     assert search.findImages(parameters).notApplied == [
-        "Date Taken (EXIF)", "Camera Make",
-        "Similar or Duplicate Images", "Search by Text Description",
+        "Like an Image", "Date Taken (EXIF)", "Camera Make",
     ]
+
+
+def testEachKindButAnythingIsListedAsNotAppliedYet(tmp_path) -> None:
+    parameters = withFolder(tmp_path)
+    for kind in SearchKind:
+        parameters.kind = kind
+        expected = [] if kind == SearchKind.anything else [search.kindLabels[kind]]
+        assert search.findImages(parameters).notApplied == expected
 
 
 def testTheListIsCutAtTheLimitButEveryMatchIsCounted(tmp_path) -> None:
@@ -135,6 +140,9 @@ def testAStopRequestEndsTheSearch(tmp_path) -> None:
     touch(tmp_path / "a.jpg")
     outcome = search.findImages(withFolder(tmp_path), shouldStop=lambda: True)
     assert outcome.stopped and outcome.images == []
+
+
+# -------------------------------------------- images still in folders --
 
 
 def testAnImageIsInItsOwnFolderWithCaseAndSeparatorsIgnored(tmp_path) -> None:
