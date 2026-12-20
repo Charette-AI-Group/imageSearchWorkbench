@@ -1,6 +1,6 @@
 """The Search Parameters tab in words, as it is being filled in.
 
-A sentence beside Start Search says what the search will do - or, while the
+A sentence on the status bar says what the search will do - or, while the
 form cannot run yet, what it still needs. Each filter of Narrow It Down is
 folded into a line saying what it is set to. Both follow every change, so
 nothing here touches the disk: whether a folder still exists is checked when

@@ -18,7 +18,8 @@ def testMainWindowOpens(qtbot) -> None:
 
     assert mainWindow.isVisible()
     assert mainWindow.windowTitle() == "Image Search Workbench"
-    assert mainWindow.statusBar().currentMessage() == "Ready"
+    # The Search Parameters tab, shown, says what the search needs first.
+    assert mainWindow.statusBar().currentMessage() == "Add at least one search folder."
 
 
 def testTheMainTabsAreSearchParametersThenSearchResults(qtbot) -> None:

@@ -4,10 +4,13 @@
 2. What to Look For: File Name Contains, then one kind of search.
 3. Narrow It Down: optional filters by date, camera and location.
 
-Beside Start Search, a sentence says what the search will do, or what it
-still needs, and follows every change. Under File Name Contains, a count says
-how many images the name keeps; both are worked out off the interface thread
-by NameCounter, once changes pause.
+The status bar says what the search will do, or what it still needs, after
+every change, and again on coming back to the tab; the room beside the
+buttons is kept free. Under File Name Contains, a count says how many images
+the name keeps; the count, and the number of images the sentence gives, are
+worked out off the interface thread by NameCounter, once changes pause. When
+the number arrives, the sentence is said again only if it is still the last
+thing this tab said, so it never covers a folder warning or other news.
 
 To add a search option, put its control in the step it belongs to; to add a
 step, write a SearchSection and add it to `buildSections` - the tab loads,
@@ -22,7 +25,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtCore import QTimer, Signal
+from PySide6.QtGui import QShowEvent
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QPushButton,
@@ -45,13 +49,15 @@ from imageSearchWorkbench.services.nameCountService import (
     NameCounter,
     describeNameCount,
 )
+from imageSearchWorkbench.services.statusText import joinStatus
 from imageSearchWorkbench.ui.searchParameters.fileNameBox import countingText
 from imageSearchWorkbench.ui.searchParameters.folderSection import FolderSection
 from imageSearchWorkbench.ui.searchParameters.lookForSection import LookForSection
 from imageSearchWorkbench.ui.searchParameters.narrowSection import NarrowSection
 from imageSearchWorkbench.ui.searchParameters.searchSection import SearchSection
 from imageSearchWorkbench.ui.widgets.reportingView import ReportingView
-from imageSearchWorkbench.ui.widgets.textTones import toneLabel
+
+resetText = "Search parameters reset to their defaults."
 
 
 class SearchParametersView(ReportingView):
@@ -68,6 +74,8 @@ class SearchParametersView(ReportingView):
         self.folderCheckWorker: FolderCheckWorker | None = None
         self.folderCheckCount = 0
         self.loading = False
+        self.summary = ""  # what the search will do, or still needs, in a sentence
+        self.lastStatus = ""  # the last message this tab put on the status bar
         self.sections = self.buildSections()
         self.folderSection.foldersChanged.connect(self.onFoldersChanged)
         self.lookForSection.submitted.connect(self.onStartSearch)
@@ -98,9 +106,6 @@ class SearchParametersView(ReportingView):
 
         self.resetButton = QPushButton("Reset to Defaults")
         self.resetButton.clicked.connect(self.onReset)
-        self.summaryLabel = toneLabel("", "normal", wrap=True)
-        self.summaryLabel.setObjectName("searchSummaryLabel")
-        self.summaryLabel.setTextFormat(Qt.TextFormat.PlainText)
         self.startSearchButton = QPushButton("Start Search")
         self.startSearchButton.setObjectName("startSearchButton")
         self.startSearchButton.setDefault(True)
@@ -110,7 +115,7 @@ class SearchParametersView(ReportingView):
         buttonRow = QHBoxLayout()
         buttonRow.setSpacing(12)
         buttonRow.addWidget(self.resetButton)
-        buttonRow.addWidget(self.summaryLabel, 1)
+        buttonRow.addStretch(1)  # free: news goes to the status bar
         buttonRow.addWidget(self.startSearchButton)
 
         layout = QVBoxLayout(self)
@@ -137,12 +142,22 @@ class SearchParametersView(ReportingView):
         if self.loading:
             return  # once, when everything is in place
         self.refreshSummary()
+        self.reportStatus(self.summary)
         self.countTimer.start()
 
     def refreshSummary(self) -> None:
         parameters = self.parameters()
         total = self.nameCounter.totalFor(parameters.folder)
-        self.summaryLabel.setText(searchSummaryService.summarize(parameters, total))
+        self.summary = searchSummaryService.summarize(parameters, total)
+
+    def reportStatus(self, message: str) -> None:
+        self.lastStatus = message
+        super().reportStatus(message)
+
+    def showEvent(self, event: QShowEvent) -> None:
+        """Coming back to the tab: the bar may hold another tab's news; say what this one does."""
+        super().showEvent(event)
+        self.reportStatus(self.summary)
 
     def requestNameCount(self) -> None:
         """Count the images File Name Contains keeps, unless that is done or under way."""
@@ -158,7 +173,11 @@ class SearchParametersView(ReportingView):
 
     def onNameCounted(self, count: NameCount) -> None:
         self.lookForSection.nameBox.showCount(describeNameCount(count))
+        before = self.summary
         self.refreshSummary()
+        # With its image count now; but never over other news, nor from a hidden tab.
+        if self.summary != before and self.lastStatus == before and self.isVisible():
+            self.reportStatus(self.summary)
 
     def parameters(self) -> SearchParameters:
         """What the form says now."""
@@ -213,7 +232,7 @@ class SearchParametersView(ReportingView):
 
     def onReset(self) -> None:
         self.loadParameters(SearchParameters())
-        self.reportStatus("Search parameters reset to their defaults.")
+        self.reportStatus(joinStatus(resetText, self.summary))
         self.searchFoldersChanged.emit(self.folderSection.folders())  # the defaults have none
 
     def onStartSearch(self) -> None:

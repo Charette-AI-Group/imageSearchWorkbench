@@ -68,8 +68,13 @@ in the palette's highlight colour, and opens into its page.
   Image (`similarityPanel.py`) and Describe It (`descriptionPanel.py`); only the chosen card's
   options show. Options a first search does not need, and each filter of step 3, fold away in
   a `FoldingSection` (`ui/widgets/foldingSection.py`); a filter's folded line says what it is
-  set to (`services/searchSummaryService.py`). Beside **Start Search** a sentence from
-  `searchSummaryService.summarize` says what the search will do or what it still needs. Under
+  set to (`services/searchSummaryService.py`). The status bar says what the search will do or what
+  it still needs (`searchSummaryService.summarize`) after each change and on coming back to the
+  tab; the room between **Reset to Defaults** and **Start Search** is left free. When the
+  image count arrives the sentence is said again only if it is still the tab's last message,
+  so it never covers a folder warning. Messages that arrive together are joined into one line
+  with `services/statusText.joinStatus`: "Search parameters reset to their defaults; add at
+  least one search folder." Under
   File Name Contains, `NameCounter` (`services/nameCountService.py`) counts the matching
   images on a thread once changes pause, reusing the folders' names for
   `nameListLifetimeSeconds`; Enter starts the search, and **Recent** offers the names last
