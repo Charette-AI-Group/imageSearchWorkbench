@@ -147,6 +147,17 @@ it, describing a picture by its colour, and `conftest.py` points the models and 
 folders into the test's temporary folder. `tests/testServices/testRealModel.py` runs the
 real model where the app has downloaded it, and is skipped elsewhere.
 
+## Splash screen
+
+`ui/splashScreen.py` puts up a frameless window drawn in code (the icon on its orange tile, the
+name, `appConfig.appTagline`, the version) while the main window is imported and built - about
+a second warm, longer from a cold disk. It is the same design as 26netScope's: its own window
+rather than `QSplashScreen`, which was slow to appear, and `main.py` imports `MainWindow` only
+after the splash is up, since that import is most of the wait. The icon and the text are
+centred on one line measured in their fonts; placing the icon by the pixmap's height put it
+high on a scaled display, where that height counts device pixels. Set
+`IMAGE_SEARCH_WORKBENCH_NO_SPLASH=1` to start without it (screenshot tooling, or taste).
+
 ## App icon
 
 The icon is the app in one picture: a photograph, a sun over two hills, with a magnifying glass

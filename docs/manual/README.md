@@ -7,6 +7,9 @@ description in words. The app is under development. Today a search applies the f
 file types, **File Name Contains**, and a date range on the file's modified date. The other
 criteria can already be set, and the results say which of them were not applied yet.
 
+While the app starts, a splash screen shows its name, version and what it is loading; it
+closes as the window appears, about a second later.
+
 The window opens where you left it, at the same size, including maximised. If it was last
 used on a monitor that is no longer attached, it comes back on a screen you have.
 

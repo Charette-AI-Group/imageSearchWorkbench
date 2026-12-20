@@ -8,6 +8,10 @@ from pathlib import Path
 from imageSearchWorkbench import __version__
 
 appName = "Image Search Workbench"
+# Under the name on the splash screen.
+appTagline = "Desktop Tool for Custom Image Search"
+# Set this to 1 to start straight into the window, with no splash screen.
+noSplashEnvVar = "IMAGE_SEARCH_WORKBENCH_NO_SPLASH"
 appVersion = __version__
 organizationName = "Charette-AI-Group"
 
