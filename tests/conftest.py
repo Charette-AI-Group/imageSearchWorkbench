@@ -19,9 +19,11 @@ def qapp() -> QApplication:
 
 @pytest.fixture(autouse=True)
 def isolatedSettings(tmp_path, monkeypatch):
-    """Keep tests out of the real %APPDATA% settings files, old name included."""
+    """Keep tests out of the real settings, models and image index, old names included."""
     monkeypatch.setattr(appConfig, "settingsFile", tmp_path / "settings.ini")
     monkeypatch.setattr(appConfig, "legacySettingsFiles", [])
+    monkeypatch.setattr(appConfig, "modelsDir", tmp_path / "models")
+    monkeypatch.setattr(appConfig, "imageIndexDir", tmp_path / "imageIndex")
 
 
 @pytest.fixture(autouse=True)

@@ -82,10 +82,14 @@ def imagesStillIn(images: list[Path], folders: list[Path], includeSubfolders: bo
     return kept
 
 
-def candidateFiles(
+def candidateEntries(
     folder: Path, includeSubfolders: bool, unreadable: list[Path]
-) -> Iterator[Path]:
-    """Every file under `folder`, sorted within each folder; unreadable folders are noted."""
+) -> Iterator[os.DirEntry[str]]:
+    """Every file under `folder`, sorted within each folder; unreadable folders are noted.
+
+    Directory entries rather than paths: on Windows an entry already knows its
+    file's size and times, so asking costs nothing more.
+    """
     pending = [folder]
     while pending:
         current = pending.pop(0)
@@ -100,12 +104,20 @@ def candidateFiles(
         for entry in listed:
             try:
                 if entry.is_file():
-                    yield Path(entry.path)
+                    yield entry
                 elif includeSubfolders and entry.is_dir(follow_symlinks=False):
                     subfolders.append(Path(entry.path))
             except OSError:
                 continue
         pending[:0] = subfolders  # depth first, so a folder's images stay together
+
+
+def candidateFiles(
+    folder: Path, includeSubfolders: bool, unreadable: list[Path]
+) -> Iterator[Path]:
+    """Every file under `folder`, sorted within each folder; unreadable folders are noted."""
+    for entry in candidateEntries(folder, includeSubfolders, unreadable):
+        yield Path(entry.path)
 
 
 def modifiedDate(path: Path) -> datetime.date | None:

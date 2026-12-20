@@ -71,6 +71,8 @@ class SearchParametersView(ReportingView):
         self.sections = self.buildSections()
         self.folderSection.foldersChanged.connect(self.onFoldersChanged)
         self.lookForSection.submitted.connect(self.onStartSearch)
+        self.lookForSection.indexBar.statusMessage.connect(self.reportStatus)
+        self.lookForSection.indexBar.errorMessage.connect(self.reportError)
         for section in self.sections:
             section.changed.connect(self.onFormChanged)
 
@@ -145,6 +147,7 @@ class SearchParametersView(ReportingView):
         """Count the images File Name Contains keeps, unless that is done or under way."""
         self.countTimer.stop()
         parameters = self.parameters()
+        self.lookForSection.indexBar.setFolder(parameters.folder)
         if not parameters.folder.folders:
             self.lookForSection.nameBox.showCount("")
             return
@@ -196,6 +199,9 @@ class SearchParametersView(ReportingView):
         self.countTimer.stop()
         self.folderSection.shutDown(waitMilliseconds)
         self.nameCounter.shutDown(waitMilliseconds)
+        # Describing images stops between images, and a download between chunks.
+        self.lookForSection.indexBar.shutDown(max(waitMilliseconds,
+                                                  appConfig.indexStopWaitMilliseconds))
         if self.folderCheckWorker is not None:
             # A thread running into interpreter shutdown turns a clean exit into a crash.
             self.folderCheckWorker.wait(waitMilliseconds)

@@ -227,3 +227,13 @@ def testTheOptionsOfTheOldSectionsCarryOver() -> None:
     assert loaded.similarity.method == SimilarityMethod.aiEmbedding
     assert loaded.similarity.thresholdPercent == 70
     assert loaded.textSearch.query == "dog" and loaded.textSearch.maxResults == 9
+
+
+def testOnlySearchesComparingWhatImagesShowNeedThemDescribed() -> None:
+    needsImageIndex = service.needsImageIndex
+    byHash, byAi = SimilarityMethod.perceptualHash, SimilarityMethod.aiEmbedding
+    assert not needsImageIndex(SearchKind.anything, byAi)
+    assert not needsImageIndex(SearchKind.duplicates, byHash)
+    assert needsImageIndex(SearchKind.duplicates, byAi)
+    assert needsImageIndex(SearchKind.similarTo, byHash)
+    assert needsImageIndex(SearchKind.description, byHash)

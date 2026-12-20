@@ -4,6 +4,8 @@ File Name Contains works with every kind of search, so it leads. Under it, one
 card per kind of search; Anything, the default, puts no condition on the
 picture. Only the chosen card's options are shown. The kinds whose engines are
 still being developed say so on their cards, rather than only after a search.
+Under the options of the kinds that compare what images show, the image
+descriptions they need: how many are done, and describing the rest.
 """
 
 from __future__ import annotations
@@ -19,8 +21,13 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from imageSearchWorkbench.models.searchParameters import SearchKind, SearchParameters
-from imageSearchWorkbench.services.searchParametersService import kindLabels
+from imageSearchWorkbench.models.searchParameters import (
+    SearchKind,
+    SearchParameters,
+    SimilarityMethod,
+)
+from imageSearchWorkbench.services.searchParametersService import kindLabels, needsImageIndex
+from imageSearchWorkbench.ui.imageIndex.imageIndexBar import ImageIndexBar
 from imageSearchWorkbench.ui.searchParameters.descriptionPanel import DescriptionPanel
 from imageSearchWorkbench.ui.searchParameters.fileNameBox import FileNameBox
 from imageSearchWorkbench.ui.searchParameters.searchSection import SearchSection
@@ -70,6 +77,7 @@ class LookForSection(SearchSection):
         self.anythingPage = toneLabel(anythingHint, "muted", wrap=True)
         self.similarityPanel = SimilarityPanel()
         self.similarityPanel.changed.connect(self.changed)
+        self.similarityPanel.methodCombo.currentIndexChanged.connect(self.showIndexBarIfNeeded)
         self.descriptionPanel = DescriptionPanel()
         self.descriptionPanel.changed.connect(self.changed)
         self.descriptionPanel.submitted.connect(self.submitted)
@@ -82,6 +90,8 @@ class LookForSection(SearchSection):
         self.bodyLayout.addLayout(kindHeader)
         self.bodyLayout.addLayout(cardRow)
         self.bodyLayout.addWidget(self.optionsStack)
+        self.indexBar = ImageIndexBar()
+        self.bodyLayout.addWidget(self.indexBar)
         self.kindGroup.idToggled.connect(self.onCardToggled)
         self.setKind(SearchKind.anything)
 
@@ -109,6 +119,11 @@ class LookForSection(SearchSection):
             other.setSizePolicy(policy, policy)
         self.optionsStack.setCurrentWidget(page)
         self.optionsStack.adjustSize()
+        self.showIndexBarIfNeeded()
+
+    def showIndexBarIfNeeded(self) -> None:
+        method = SimilarityMethod(self.similarityPanel.methodCombo.currentData())
+        self.indexBar.setWanted(needsImageIndex(self.kind(), method))
 
     def loadFrom(self, parameters: SearchParameters) -> None:
         self.nameBox.setText(parameters.fileNameText)

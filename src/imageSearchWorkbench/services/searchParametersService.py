@@ -131,6 +131,17 @@ def describe(parameters: SearchParameters) -> list[str]:
     return lines
 
 
+def needsImageIndex(kind: SearchKind, method: SimilarityMethod) -> bool:
+    """Whether this kind of search compares what images show, so needs them described first.
+
+    Like an Image and Describe It always do; Duplicates only by AI, since
+    perceptual hashes are quick enough to work out during the search.
+    """
+    if kind == SearchKind.duplicates:
+        return method == SimilarityMethod.aiEmbedding
+    return kind in (SearchKind.similarTo, SearchKind.description)
+
+
 def describeKind(parameters: SearchParameters) -> str:
     """What the images must look like, in a line; empty when they may look like anything."""
     similarity = parameters.similarity

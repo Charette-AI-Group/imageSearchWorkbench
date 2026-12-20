@@ -53,6 +53,11 @@ settingsFile = appDataDir / "settings.ini"
 # Where settings lived under the app's earlier names, newest first. On the
 # first start under this name the newest one found is copied over once.
 legacySettingsFiles = [appDataDir.parent / "Images Search Tool" / "settings.ini"]
+# Large files made or fetched on this computer, kept out of the roaming profile:
+# the AI models, and the image index built with them.
+localDataDir = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / appName
+modelsDir = localDataDir / "models"
+imageIndexDir = localDataDir / "imageIndex"
 windowTitle = appName
 defaultWindowWidth = 1000
 defaultWindowHeight = 760
@@ -83,6 +88,25 @@ resultsSummaryWidth = 320  # px, the summary's column beside a horizontal row
 recentFileNames = 10  # names remembered for the Recent button, the latest first
 nameCountPauseMilliseconds = 400
 nameListLifetimeSeconds = 60.0
+
+# Image index: what each image shows, as the numbers an AI model gives for it,
+# kept so Like an Image and Describe It can compare every image without reading
+# it again. Each image is described whole, then as a grid of half-size tiles
+# overlapping by half (3 gives 3 x 3), so an object filling only part of a
+# picture is still found. Pictures are read with their shortest edge at
+# indexReadEdge px, twice the model's 224, so a half-size tile keeps its detail.
+indexTileGrid = 3
+indexReadEdge = 448
+# Cores the model runs on. It gains little past 8 (measured on 32 cores: 5 images a
+# second at 8 threads, 5.5 at 31), so more would only slow the rest of the computer.
+indexThreads = max(1, min(8, (os.cpu_count() or 2) - 1))
+indexSaveEveryImages = 20  # a stopped job loses no more than this
+indexProgressSeconds = 0.5  # how often the progress line is brought up to date
+# How long closing the app waits for describing or downloading to stop. Either
+# stops within a second, unless the network has stalled mid-download: then the
+# wait outlasts the download's own timeout, so the thread ends before the app.
+indexStopWaitMilliseconds = 20000
+modelDownloadTimeoutSeconds = 15
 
 # Search by text description: the models offered, first is the default. None is
 # wired up yet - they name what the Search Parameters tab lets you pick while

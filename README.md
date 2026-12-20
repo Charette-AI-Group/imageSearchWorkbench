@@ -11,6 +11,9 @@ python -m venv .venv
 pip install -e ".[dev]"
 ```
 
+Run the `pip install` line again after pulling changes that add dependencies to
+`pyproject.toml`.
+
 ## Daily workflow
 
 ```powershell
@@ -105,6 +108,41 @@ in the palette's highlight colour, and opens into its page.
 file-modified date today; the kinds other than Anything are not applied yet. File Name Contains takes `*`, `?` and `;` alternatives;
 `fileNamePatternService` turns them into regular expressions, everything else literal. Criteria it cannot apply yet are listed in
 `notAppliedYet`; take a criterion off that list when its engine lands.
+
+## Image index
+
+Like an Image, Describe It and Duplicates by AI compare what images show. For that, every
+image is described once, in the background, and the description kept
+(`services/imageIndex/`, shown by `ui/imageIndex/imageIndexBar.py` in step 2):
+
+- **The model** is OpenAI's CLIP ViT-B/32 (MIT licence), the image half, as exported to
+  ONNX by `Xenova/clip-vit-base-patch32` on Hugging Face. It is not shipped: the first
+  **Describe Images** asks, then downloads it (352 MB) to `%LOCALAPPDATA%\Image Search
+  Workbench\models\`. `modelFiles.py` pins one revision of the file by its commit and
+  checks the download's size and SHA-256 before putting it in place. `onnxruntime` runs it on
+  the CPU, on up to 8 cores (`appConfig.indexThreads`): measured on 32 cores, it describes
+  about 5 images a second at 8 threads and gains almost nothing from more. The model is
+  most of that time (175 ms of about 200 ms an image); reading and preparing the picture is
+  the rest.
+- **A description** is ten vectors: the whole picture, and a 3 x 3 grid of half-size tiles
+  overlapping by half (`tiles.py`), so an object filling part of a picture is still found.
+  `imagePixels.py` reads each picture once, scaled to a short side of 448 px and turned
+  upright, then prepares each tile the CLIP way: shortest edge to 224, centre crop,
+  normalised per channel.
+- **The index** (`indexStore.py`) is one SQLite file per model in `%LOCALAPPDATA%\Image
+  Search Workbench\imageIndex\`, keyed by the path as Windows compares it, with the file's
+  modified time and size: a changed file is described again. Vectors are float16, of
+  length 1, so comparing two is a dot product: about 10 KB an image. Files that are not pictures are noted
+  too, and not retried until they change.
+- **The job** (`indexWorkers.py`) lists the files, skips those already described, and
+  saves every 20 images. `ImageIndexer` (`imageIndexer.py`) runs one job at a time, counts
+  coverage, and is stopped and waited for when the app closes. Stopped, a job keeps what it
+  did; the next carries on.
+
+Tests never download the model: `tests/indexFixtures.py::ColourEmbedder` stands in for
+it, describing a picture by its colour, and `conftest.py` points the models and index
+folders into the test's temporary folder. `tests/testServices/testRealModel.py` runs the
+real model where the app has downloaded it, and is skipped elsewhere.
 
 ## App icon
 
