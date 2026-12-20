@@ -1,6 +1,9 @@
 # Image Search Workbench
 
-Desktop tool for custom image search
+Desktop tool for custom image search. Version 0.6.1.
+
+The version is set in `src/imageSearchWorkbench/__init__.py` and `pyproject.toml`; a test
+checks they agree. **Help > About** shows it.
 
 ## One-time setup
 

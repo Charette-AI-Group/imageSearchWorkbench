@@ -1,6 +1,6 @@
 [project]
 name = "image-search-workbench"
-version = "0.1.0"
+version = "0.6.1"
 description = "Desktop tool for custom image search"
 requires-python = ">=3.14"
 dependencies = [

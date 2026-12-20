@@ -1,5 +1,7 @@
 # Image Search Workbench — user manual
 
+*For version 0.6.1. **Help > About** shows the version you have.*
+
 Image Search Workbench finds images in your folders by date, camera, likeness, or a
 description in words. The app is under development. Today a search applies the folders, the
 file types, **File Name Contains**, and a date range on the file's modified date. The other

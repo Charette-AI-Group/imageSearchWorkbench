@@ -5,8 +5,10 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+from imageSearchWorkbench import __version__
+
 appName = "Image Search Workbench"
-appVersion = "0.1.0"
+appVersion = __version__
 organizationName = "Charette-AI-Group"
 
 # Help > About contents
