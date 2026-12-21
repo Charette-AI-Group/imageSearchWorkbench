@@ -31,15 +31,15 @@ The tab you are on is shown in bold, with a coloured bar along its top.
 
 ### Search Parameters
 
-Set up a search here, in three numbered steps from top to bottom. Only the first is needed:
-with a folder chosen, **Start Search** lists every image in it. Everything else narrows the
-search down, and is in force once it says something; there is nothing to tick on. As you fill
-in the steps, the status bar at the bottom of the window says what the search will do, for
-example *Looks in Holidays and its subfolders (1,307 images) for images whose name contains
-"Andy" or "Andie".* While something is missing, it says that instead, such as *Add at least one
-search folder.* It says so again when you come back to this tab. When two things happen at
-once, the status bar gives both on one line, separated by a semicolon: *Search parameters reset
-to their defaults; add at least one search folder.*
+Set up a search here, in three numbered steps from top to bottom. Only the first is needed: with
+a folder chosen, and **File Name Contains** left empty, **Start Search** lists every image in
+it. Everything else narrows the search down, and is in force once it says something; there is
+nothing to tick on. As you fill in the steps, the status bar at the bottom of the window says
+what the search will do, for example *Looks in Holidays and its subfolders (1,307 images) for
+images whose name contains "Andy" or "Andie".* While something is missing, it says that instead,
+such as *Add at least one search folder.* It says so again when you come back to this tab. When
+two things happen at once, the status bar gives both on one line, separated by a semicolon:
+*Search parameters reset to their defaults; add at least one search folder.*
 
 | Step | What it does |
 |------|--------------|
@@ -65,7 +65,11 @@ Everything on this tab is remembered when you close the app.
 
 The large box at the top of step 2 keeps images whose file name contains the text you type: a
 whole name such as *IMG_2041.jpg*, or any part of one such as *2041*. Upper and lower case count
-as the same. Leave it empty to accept any name. It works with every kind of search.
+as the same. It works with every kind of search.
+
+**Leave it empty to see every image.** With nothing typed, the box keeps every image in the
+search folders, so **Start Search** lists them all, narrowed only by any filter you set in
+step 3.
 
 Three symbols help when you know only part of a name. The line under the box keeps them in
 view, each as a key followed by what it does; point at one for an example, or click **Details**
@@ -83,9 +87,9 @@ included, is matched as typed.
 
 A moment after you stop typing, the right of the line under the box says how many images in the
 search folders the name keeps, such as *Matches 2 of 1,307 images*, so you know before searching
-whether it finds anything. Left empty, the box keeps every image, and the line says so: *Left
-empty: all 1,307 images*. Press **Enter** to start the search. **Recent** lists the last ten
-names you searched for; pick one to put it back in the box.
+whether it finds anything. With the box empty it says *Left empty: all 1,307 images*. Press
+**Enter** to start the search. **Recent** lists the last ten names you searched for; pick one to
+put it back in the box.
 
 ### Duplicates
 
