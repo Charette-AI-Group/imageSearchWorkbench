@@ -691,7 +691,7 @@ def testRemovingAFolderKeepsEachImageWithItsOwnLikeness(qtbot, views, tmp_path) 
     outside = saveCopy(pictures["a"], tmp_path / "new.jpg")
     view = makeView(qtbot, views)
     view.showSearch(likeSearch(tmp_path / "one", outside))
-    view.searched.folders = view.folders = [tmp_path / "one", tmp_path / "two"]
+    view.asked.folder.folders = view.folders = [tmp_path / "one", tmp_path / "two"]
     waitForSearch(qtbot, view)
     view.found, view.alike = [pictures["a copy"], pictures["a"]], [97, 100]
 

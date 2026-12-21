@@ -134,3 +134,21 @@ def takenOffNote(takenOff: int, alone: int, left: int) -> str:
         note += (f", and {plural(alone, 'image')} with no copy left in the rest "
                  f"{'was' if alone == 1 else 'were'} taken off too")
     return f"{note}; {left:,} left."
+
+
+def takenOffStatus(dropped: int, alone: int, left: int) -> str:
+    """The status bar's news when removing search folders took images off the results."""
+    alsoAlone = f", and {alone:,} with no copy left," if alone else ""
+    return (f"{plural(dropped, 'image')} from removed folders{alsoAlone} taken off the "
+            f"search results; {left:,} left.")
+
+
+def noneLeftStatus(found: int) -> str:
+    """The search folders changed and none of the `found` images is in them: the results go."""
+    if found == 1:
+        return ("The image found is not in the search folders now, so the search results "
+                "were cleared.")
+    if found:
+        return (f"None of the {found:,} images found are in the search folders now, so the "
+                "search results were cleared.")
+    return "The search folders have changed, so the results of the last search were cleared."

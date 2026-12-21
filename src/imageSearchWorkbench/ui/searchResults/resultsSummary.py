@@ -3,7 +3,8 @@
 What was searched for, one line per criterion, then how it went: the result in
 a sentence, notes on what was left out, and hints on what to do with the
 images. The words come from services/searchOutcomeText.py; this only lays
-them out.
+them out. Results that no longer answer the Search Parameters tab are cleared,
+summary and all, and in their place the tab says why, with Search Again.
 """
 
 from __future__ import annotations
@@ -16,6 +17,7 @@ from imageSearchWorkbench.services.searchOutcomeText import (
     groupsHint,
     leftOutNotes,
     likeHint,
+    noneLeftStatus,
     notRunText,
     openHint,
     outcomeStatus,
@@ -23,21 +25,37 @@ from imageSearchWorkbench.services.searchOutcomeText import (
 )
 
 searchAgainLink = "searchAgain"  # the address of Search Again, which the view acts on
-changedSinceText = "The search parameters have changed since this search."
+noSearchYet = "No search has been run yet. Set up a search on the Search Parameters tab."
+foldersClearedText = ("The search folders were cleared, and the results of the last search "
+                      "with them. Add folders on the Search Parameters tab to search again.")
 
 
-def summaryHtml(criteriaLines: list[str], footer: str, changedSince: bool = False) -> str:
-    """The criteria searched for, as a list, then `footer`: how the search went.
+# Results cleared as the form asks for something else: on the bar, after what the form says.
+clearedNews = "Search results cleared."
+# ...and on coming back to the tab, which says it at more length.
+changedStatus = "The search parameters have changed, so the search results were cleared."
 
-    `changedSince`: the Search Parameters tab no longer asks for what is listed,
-    so it says so first, with Search Again to search as the tab is set now.
-    """
+
+def clearedHtml(why: str, again: str) -> str:
+    """In place of results that were cleared: `why`, then Search Again and `again`."""
+    return (f"<p>{html.escape(why)}</p>"
+            f'<p><a href="{searchAgainLink}">Search Again</a> {html.escape(again)}</p>')
+
+
+def noneLeftHtml(found: int) -> str:
+    """In place of a search none of whose `found` images is in the search folders now."""
+    return clearedHtml(noneLeftStatus(found), "looks in the folders listed now.")
+
+
+changedHtml = clearedHtml(
+    "The search parameters have changed since the last search, so its results were cleared.",
+    "searches as the Search Parameters tab is set now.")
+
+
+def summaryHtml(criteriaLines: list[str], footer: str) -> str:
+    """The criteria searched for, as a list, then `footer`: how the search went."""
     items = "".join(f"<li>{html.escape(line)}</li>" for line in criteriaLines)
-    notice = ""
-    if changedSince:
-        notice = (f"<p><b>{changedSinceText}</b> The results are still those of the search "
-                  f'listed below. <a href="{searchAgainLink}">Search Again</a></p>')
-    return f"{notice}<b>Searching for</b><ul>{items}</ul>{footer}"
+    return f"<b>Searching for</b><ul>{items}</ul>{footer}"
 
 
 def outcomeHtml(outcome: SearchOutcome, found: int, inGroups: bool, takenOff: int,

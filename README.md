@@ -117,9 +117,14 @@ in the palette's highlight colour, and opens into its page.
   background and reports a refusal in a dialog. The summary's layout is
   `ui/searchResults/resultsSummary.py`. Results belong to the search that found them:
   the Search Parameters view sends the form after every change (`parametersChanged`), and
-  the results view (`setForm`) compares its criteria lines with those of the search shown.
-  When they differ, the summary starts with *The search parameters have changed since this
-  search* and a Search Again link, which the window runs as Start Search from the form's tab.
+  the window hands it to the results view (`setForm`). Unless the form asks for the same
+  search, or the same in part of its folders (`keptResultsService.stillAnswers`, compared
+  as the summary lists them), the view clears the results, summary and all
+  (`emptyResults`), stopping a search still running, and the window joins *search results
+  cleared* to what the form just put on the status bar. In their place the tab says why,
+  with a Search Again link that the window runs as Start Search from the form's tab. When
+  only folders were taken away, `keptResultsService.keepCovered` takes the images outside
+  off instead; if none is left, the results are cleared all the same.
 
 `imageSearchService` applies the folders, file types, File Name Contains and the
 file-modified date today, and Duplicates, Like an Image and Describe It go on from the images

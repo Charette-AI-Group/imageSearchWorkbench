@@ -18,6 +18,7 @@ from imageSearchWorkbench import appConfig
 from imageSearchWorkbench.models.searchParameters import SearchParameters
 from imageSearchWorkbench.services import manualSections, themeService, windowStateService
 from imageSearchWorkbench.services.manualWorker import ManualWorker
+from imageSearchWorkbench.services.statusText import joinStatus
 from imageSearchWorkbench.ui.dialogs.aboutDialog import showAbout
 from imageSearchWorkbench.ui.dialogs.errorDialog import showError
 from imageSearchWorkbench.ui.dialogs.manualViewer import ManualViewer
@@ -58,15 +59,21 @@ class MainWindow(QMainWindow):
         # Results belong to the folders searched: removing one takes its images off.
         self.searchParametersView.searchFoldersChanged.connect(
             self.searchResultsView.keepFolders)
-        # Results belong to the search that found them: the tab says when the form asks
-        # for something else, and Search Again there searches as the form is set now.
-        self.searchParametersView.parametersChanged.connect(self.searchResultsView.setForm)
-        self.searchResultsView.setForm(self.searchParametersView.parameters())
+        # Results belong to the search that found them: they go once the form asks for
+        # something else, and Search Again, in their place, searches as it is set now.
+        self.searchParametersView.parametersChanged.connect(self.onFormChanged)
         self.searchResultsView.searchAgainRequested.connect(self.onSearchAgain)
         # Right-click > Find Copies of This Image: a Like an Image search, run at once.
         self.searchResultsView.findCopiesRequested.connect(
             self.searchParametersView.findCopiesOf)
         self.setCentralWidget(self.tabWidget)
+
+    def onFormChanged(self, parameters: SearchParameters) -> None:
+        """Results the form no longer asks for are cleared; the news joins what the form
+        has just put on the bar, as both happened at once."""
+        news = self.searchResultsView.setForm(parameters)
+        if news:
+            self.showStatus(joinStatus(self.statusBar().currentMessage(), news))
 
     def onSearchAgain(self) -> None:
         """Search Again, on the results tab: as Start Search, from the form's own tab.

@@ -19,12 +19,13 @@ numbers under a web search's results do; each page gets its own thumbnail
 loader. The status bar says which image is on screen, counted in all of them
 (image 602 of 1,298), as you scroll and from page to page.
 
-Results belong to the folders they were found in. When a search folder is
-removed, its images are taken off (keepFolders), unless a folder still
-listed holds them too; when the list is emptied, the results are cleared.
-Results also belong to the search that found them: once the Search
-Parameters tab asks for something else (setForm), the summary says so first,
-with Search Again to search as the tab is set now.
+Results belong to the search that found them. When the Search Parameters
+tab asks for anything else (setForm), they are cleared, summary and all, and
+the tab says why, with Search Again to search as the form is set now. Only
+asking for part of the same folders keeps them (services/keptResultsService.
+py): removing a search folder takes its images off (keepFolders), unless a
+folder still listed holds them too. When none is left, or the list is
+emptied, the results are cleared all the same.
 
 A Duplicates search lists its images group by group: each name says which
 group and which copy it is (Group 5 of 120, copy 2 of 3), every other group
@@ -44,7 +45,7 @@ so it goes to a dialog with the reason; a name given up on is only noted.
 
 from __future__ import annotations
 
-import dataclasses
+import copy
 import html
 from pathlib import Path
 
@@ -54,11 +55,10 @@ from PySide6.QtWidgets import QBoxLayout, QHBoxLayout, QLabel, QMenu, QVBoxLayou
 
 from imageSearchWorkbench import appConfig
 from imageSearchWorkbench.models.searchOutcome import SearchOutcome
-from imageSearchWorkbench.models.searchParameters import FolderCriteria, SearchParameters
-from imageSearchWorkbench.services import searchParametersService
+from imageSearchWorkbench.models.searchParameters import SearchParameters
+from imageSearchWorkbench.services import keptResultsService, searchParametersService
 from imageSearchWorkbench.services.backgroundTask import TaskRunner
 from imageSearchWorkbench.services.duplicates import groupLabels
-from imageSearchWorkbench.services.imageSearchService import imagesStillIn
 from imageSearchWorkbench.services.renameService import describeRenameError, renameFile
 from imageSearchWorkbench.services.resultPagesService import (
     clampPage,
@@ -67,21 +67,23 @@ from imageSearchWorkbench.services.resultPagesService import (
     pageCount,
     pageSlice,
 )
-from imageSearchWorkbench.services.searchOutcomeText import alikeCaption, outcomeStatus
+from imageSearchWorkbench.services.searchOutcomeText import (
+    alikeCaption,
+    noneLeftStatus,
+    outcomeStatus,
+    takenOffStatus,
+)
 from imageSearchWorkbench.services.searchWorkers import (
     SearchWorker,
     StoppableWorker,
     ThumbnailLoader,
 )
-from imageSearchWorkbench.services.statusText import joinStatus
 from imageSearchWorkbench.ui.searchResults import resultsSummary
+from imageSearchWorkbench.ui.searchResults.resultsSummary import foldersClearedText, noSearchYet
 from imageSearchWorkbench.ui.widgets.filmStrip import FilmStrip
 from imageSearchWorkbench.ui.widgets.pageBar import PageBar
 from imageSearchWorkbench.ui.widgets.reportingView import ReportingView
 
-noSearchYet = "No search has been run yet. Set up a search on the Search Parameters tab."
-foldersClearedText = ("The search folders were cleared, and the results of the last search "
-                      "with them. Add folders on the Search Parameters tab to search again.")
 findCopiesText = "Find Copies of This Image"
 
 
@@ -89,7 +91,7 @@ class SearchResultsView(ReportingView):
     tabTitle = "Search Results"
     # An image the user wants the copies of, from the strip's right-click menu.
     findCopiesRequested = Signal(Path)
-    # Search Again, in the summary once the search parameters have changed since.
+    # Search Again, in place of results cleared as the search parameters changed.
     searchAgainRequested = Signal()
 
     def __init__(self, parent: QWidget | None = None) -> None:
@@ -99,18 +101,17 @@ class SearchResultsView(ReportingView):
         # Stopped workers are kept referenced until their threads have ended.
         self.retiredWorkers: list[StoppableWorker] = []
         self.criteriaLines: list[str] = []  # what the search shown asked for
-        self.formLines: list[str] = []  # what the Search Parameters tab asks for now
-        self.footer = ""  # how the search shown went, under its criteria
         self.renames = TaskRunner(self)
         self.found: list[Path] = []  # every image the search listed, in order
         self.groupOf: list[int] = []  # Duplicates: the group of each image found
         self.alike: list[int] = []  # Like an Image: how alike each image found is, in %
         self.page = 1
         self.outcome: SearchOutcome | None = None  # what the search reported
-        self.searched: FolderCriteria | None = None  # the folders as they were searched
+        self.asked: SearchParameters | None = None  # the search shown, as it was asked for
         self.folders: list[Path] = []  # the search folders now; may have lost some since
         self.takenOff = 0  # images taken off with their folders since the search
         self.alone = 0  # Duplicates: images taken off as their copies were
+        self.emptyStatus = ""  # with the results cleared: why, for the bar on coming back
 
         self.summaryLabel = QLabel(noSearchYet)
         self.summaryLabel.setObjectName("summaryLabel")
@@ -175,11 +176,10 @@ class SearchResultsView(ReportingView):
         self.groupOf = []
         self.alike = []
         self.outcome = None
-        # A copy: the folders as searched, whatever happens to the form's list later.
-        self.searched = dataclasses.replace(parameters.folder,
-                                            folders=list(parameters.folder.folders))
+        self.asked = copy.deepcopy(parameters)  # whatever happens to the form later
         self.folders = list(parameters.folder.folders)
         self.takenOff = self.alone = 0
+        self.emptyStatus = ""
         self.showPage(1)
         self.setSummary("<i>Searching...</i>")
         self.reportStatus("Searching...")
@@ -200,9 +200,13 @@ class SearchResultsView(ReportingView):
         self.alike = list(outcome.alike)
         if outcome.failure:
             self.reportError("Start Search", outcome.failure)
-        if self.searched is not None and self.folders != self.searched.folders:
+        if self.asked is not None and self.folders != self.asked.folder.folders:
             # Folders were removed while it searched: their images never show.
             self.takenOff, self.alone = self.keepCovered()
+            if not self.found:
+                self.emptyResults(resultsSummary.noneLeftHtml(len(outcome.images)),
+                                  noneLeftStatus(len(outcome.images)))
+                return
         self.setSummary(self.outcomeHtml(outcome))
         self.reportStatus(outcomeStatus(outcome))
         self.showPage(1)
@@ -265,13 +269,12 @@ class SearchResultsView(ReportingView):
 
     def showEvent(self, event: QShowEvent) -> None:
         """Coming back to the tab: the bar may hold another tab's news; say what is in view,
-        after saying that the search parameters have changed since, if they have."""
+        or, with the results cleared, why."""
         super().showEvent(event)
         viewed = self.filmStrip.rowsInView() if self.filmStrip.isVisible() else None
-        inView = self.viewText(*viewed) if viewed is not None and self.found else ""
-        changed = resultsSummary.changedSinceText if self.isOutOfDate() else ""
-        if inView or changed:
-            self.reportStatus(joinStatus(changed, inView))
+        said = self.viewText(*viewed) if viewed is not None and self.found else self.emptyStatus
+        if said:
+            self.reportStatus(said)
 
     def onThumbnailsWanted(self, rows: list[int], width: int, height: int) -> None:
         if self.thumbnailLoader is not None:
@@ -294,32 +297,39 @@ class SearchResultsView(ReportingView):
         A search still running is stopped. With no search shown yet there is
         nothing to clear, and the tab keeps saying so.
         """
-        if not self.criteriaLines:
-            return
+        if self.criteriaLines:
+            self.emptyResults(foldersClearedText,
+                              "Search folders cleared, and the search results with them.")
+
+    def emptyResults(self, summary: str, status: str, report: bool = True) -> None:
+        """Take the search shown off the tab, stopping it if it runs; `summary` says why,
+        and `status` too: now if `report`, and on coming back to the tab."""
         self.stopWorkers()
         self.criteriaLines = []
         self.found = []
         self.groupOf = []
         self.alike = []
-        self.outcome = self.searched = None
+        self.outcome = self.asked = None
         self.folders = []
         self.takenOff = self.alone = 0
         self.showPage(1)  # an empty strip, hidden, and no page buttons
-        self.summaryLabel.setText(foldersClearedText)
-        self.reportStatus("Search folders cleared, and the search results with them.")
+        self.summaryLabel.setText(summary)
+        self.emptyStatus = status
+        if report:
+            self.reportStatus(status)
 
     def keepFolders(self, folders: list[Path]) -> None:
         """The search folders changed: take off the images no folder still listed holds.
 
         An image stays while a folder left in the list - searched as these
         results were, with or without its subfolders - would find it. With no
-        folders left the results are cleared. During a search, this waits for
-        it to finish.
+        folders left, or no image, the results are cleared. During a search,
+        this waits for it to finish.
         """
         if not folders:
             self.clearResults()
             return
-        if self.searched is None:
+        if self.asked is None:
             return  # nothing searched, nothing to take off
         self.folders = list(folders)
         if self.searchWorker is None:
@@ -328,42 +338,30 @@ class SearchResultsView(ReportingView):
     def takeOffUncovered(self) -> None:
         before = list(self.found)
         dropped, alone = self.keepCovered()
+        if not self.found and self.folders != self.asked.folder.folders:
+            # Nothing left to show: its summary would describe images that are gone.
+            self.emptyResults(resultsSummary.noneLeftHtml(len(before)),
+                              noneLeftStatus(len(before)))
+            return
         if not dropped:
             return
-        anchor = self.nearestKept(before)
+        viewed = self.filmStrip.viewed[0] if self.filmStrip.viewed else 0
+        start = pageSlice(self.page, appConfig.imagesPerPage).start + viewed
+        anchor = keptResultsService.nearestKept(before, self.found, start)
         self.takenOff += dropped
         self.alone += alone
         if self.outcome is not None:
             self.setSummary(self.outcomeHtml(self.outcome))
-        alsoAlone = f", and {alone:,} with no copy left," if alone else ""
-        self.reportStatus(f"{dropped:,} image{'' if dropped == 1 else 's'} from removed folders"
-                          f"{alsoAlone} taken off the search results; {len(self.found):,} left.")
+        self.reportStatus(takenOffStatus(dropped, alone, len(self.found)))
         self.showImage(anchor)
 
     def keepCovered(self) -> tuple[int, int]:
         """Keep the images a search folder still holds: (how many went with folders,
         how many more went for having no copy left, for Duplicates)."""
-        kept = imagesStillIn(self.found, self.folders, self.searched.includeSubfolders)
-        dropped = len(self.found) - len(kept)
-        alone = 0
-        if self.groupOf and dropped:
-            kept, self.groupOf, alone = groupLabels.keepGroups(self.found, self.groupOf, kept)
-        if self.alike and dropped:
-            alikeOf = dict(zip(self.found, self.alike, strict=True))
-            self.alike = [alikeOf[image] for image in kept]
-        self.found = kept
-        return dropped, alone
-
-    def nearestKept(self, before: list[Path]) -> int:
-        """Where in what is kept now the image in view was, or the next one still there.
-
-        `before` is the images found before some were taken off.
-        """
-        viewed = self.filmStrip.viewed[0] if self.filmStrip.viewed else 0
-        start = pageSlice(self.page, appConfig.imagesPerPage).start + viewed
-        stays = set(self.found)
-        later = sum(1 for image in before[:start] if image in stays)  # kept before it
-        return min(later, max(0, len(self.found) - 1))
+        kept = keptResultsService.keepCovered(self.found, self.groupOf, self.alike, self.folders,
+                                              self.asked.folder.includeSubfolders)
+        self.found, self.groupOf, self.alike = kept.found, kept.groupOf, kept.alike
+        return kept.dropped, kept.alone
 
     def showImage(self, index: int) -> None:
         """Show the page holding image `index` of all found, scrolled to it."""
@@ -399,21 +397,16 @@ class SearchResultsView(ReportingView):
     # ----------------------------------------------------------- summary --
 
     def setSummary(self, footer: str) -> None:
-        self.footer = footer
-        self.summaryLabel.setText(resultsSummary.summaryHtml(self.criteriaLines, footer,
-                                                             self.isOutOfDate()))
+        self.summaryLabel.setText(resultsSummary.summaryHtml(self.criteriaLines, footer))
 
-    def setForm(self, parameters: SearchParameters) -> None:
-        """What the Search Parameters tab asks for now; the summary says if it is not the
-        search shown."""
-        self.formLines = searchParametersService.describe(parameters)
-        if self.criteriaLines:
-            self.setSummary(self.footer)
-
-    def isOutOfDate(self) -> bool:
-        """Whether the search shown is not what the Search Parameters tab asks for now."""
-        return bool(self.criteriaLines and self.formLines
-                    and self.formLines != self.criteriaLines)
+    def setForm(self, parameters: SearchParameters) -> str:
+        """The form as the Search Parameters tab has it now. Results it no longer asks for
+        are cleared, a search still running stopped: returns the news for the bar, or ""."""
+        if self.asked is None or keptResultsService.stillAnswers(self.asked, parameters):
+            return ""
+        self.emptyResults(resultsSummary.changedHtml, resultsSummary.changedStatus,
+                          report=False)  # the window adds it to what the form says
+        return resultsSummary.clearedNews
 
     def onSummaryLink(self, link: str) -> None:
         if link == resultsSummary.searchAgainLink:

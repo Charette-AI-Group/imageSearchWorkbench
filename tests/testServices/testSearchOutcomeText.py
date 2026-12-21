@@ -8,8 +8,10 @@ from imageSearchWorkbench.models.searchOutcome import SearchOutcome
 from imageSearchWorkbench.services.searchOutcomeText import (
     describeHint,
     leftOutNotes,
+    noneLeftStatus,
     outcomeStatus,
     takenOffNote,
+    takenOffStatus,
 )
 
 
@@ -78,6 +80,24 @@ def testCopiesLeftAloneAreSaidWithThoseTakenOff() -> None:
     assert takenOffNote(1, 2, 4) == (
         "1 was taken off with folders removed from the search folders, and 2 images with "
         "no copy left in the rest were taken off too; 4 left.")
+
+
+def testTheStatusBarSaysHowManyWereTakenOffAndHowManyAreLeft() -> None:
+    assert takenOffStatus(1, 0, 2) == (
+        "1 image from removed folders taken off the search results; 2 left.")
+    assert takenOffStatus(1_200, 3, 40) == (
+        "1,200 images from removed folders, and 3 with no copy left, taken off the search "
+        "results; 40 left.")
+
+
+def testWithNoImageLeftTheStatusBarSaysTheResultsWereCleared() -> None:
+    assert noneLeftStatus(1_717) == (
+        "None of the 1,717 images found are in the search folders now, so the search results "
+        "were cleared.")
+    assert noneLeftStatus(1) == (
+        "The image found is not in the search folders now, so the search results were cleared.")
+    assert noneLeftStatus(0) == (  # the search found nothing: there were none to take off
+        "The search folders have changed, so the results of the last search were cleared.")
 
 
 def described(listed: int, compared: int, **fields) -> SearchOutcome:
