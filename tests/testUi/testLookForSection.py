@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import pytest
-from PySide6.QtGui import QFontInfo, QPalette
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QColor, QFontInfo, QPalette
 from PySide6.QtWidgets import QFrame
 
 from imageSearchWorkbench.models.searchParameters import SearchKind, SearchParameters
@@ -123,6 +124,41 @@ def testComingSoonTurnsGreyWithItsCard(section) -> None:
     assert badge.foregroundRole() == QPalette.ColorRole.PlaceholderText  # off: muted
     turnOn(section)
     assert badge.foregroundRole() == QPalette.ColorRole.Link
+
+
+def channels(colour: QColor) -> tuple[int, int, int]:
+    return colour.red(), colour.green(), colour.blue()
+
+
+def isOutlinedInTheGreyOfItsLines(card) -> bool:
+    """The edge as painted: the half-clear grey of the line under the title, over the card."""
+    picture = card.grab().toImage()
+    edge = picture.pixelColor(picture.width() // 2, 0)
+    inside = picture.pixelColor(picture.width() // 2, 5)
+    grey = card.palette().color(QPalette.ColorRole.PlaceholderText)
+    painted = [round(g * grey.alphaF() + i * (1 - grey.alphaF()))
+               for g, i in zip(channels(grey), channels(inside), strict=True)]
+    return all(abs(e - p) <= 8 for e, p in zip(channels(edge), painted, strict=True))
+
+
+def testCardsNotChosenAreOutlinedInTheGreyOfTheLineUnderTheirTitle(
+        qtbot, qapp, observableColorScheme) -> None:
+    """Outlined in the palette's mid, they had no edge on a dark theme, on or off."""
+    if not observableColorScheme:
+        pytest.skip("this platform plugin does not paint a forced colour scheme")
+    qapp.styleHints().setColorScheme(Qt.ColorScheme.Dark)
+    made = LookForSection()
+    qtbot.addWidget(made)
+    made.show()
+    qtbot.waitExposed(made)
+    assert all(isOutlinedInTheGreyOfItsLines(card) for card in made.cards.values())  # off
+
+    turnOn(made)
+
+    assert made.cards[SearchKind.duplicates].isChecked()
+    assert isOutlinedInTheGreyOfItsLines(made.cards[SearchKind.similarTo])
+    assert isOutlinedInTheGreyOfItsLines(made.cards[SearchKind.description])
+    assert not isOutlinedInTheGreyOfItsLines(made.cards[SearchKind.duplicates])  # accent
 
 
 def testTickingTheBoxIsAChange(qtbot, section) -> None:

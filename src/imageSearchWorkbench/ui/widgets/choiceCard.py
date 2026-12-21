@@ -14,9 +14,12 @@ from PySide6.QtWidgets import QLabel, QPushButton, QSizePolicy, QVBoxLayout, QWi
 
 from imageSearchWorkbench.ui.widgets.textTones import setTone, toneLabel
 
+# A card not chosen, or turned off, is outlined in the grey of the line under its
+# title: mid is all but the background's own colour on a dark theme, so the
+# cards lost their edges.
 cardStyle = """
 QPushButton#choiceCard {
-    border: 1px solid palette(mid); border-radius: 6px;
+    border: 1px solid palette(placeholder-text); border-radius: 6px;
     background: palette(base); padding: 0px;
 }
 QPushButton#choiceCard:hover { border-color: palette(highlight); }
@@ -25,7 +28,7 @@ QPushButton#choiceCard:checked {
 }
 QPushButton#choiceCard:focus { border-color: palette(highlight); }
 QPushButton#choiceCard:disabled, QPushButton#choiceCard:checked:disabled {
-    border: 1px solid palette(mid); background: palette(window);
+    border: 1px solid palette(placeholder-text); background: palette(window);
 }
 """
 
