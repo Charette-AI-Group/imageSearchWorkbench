@@ -72,8 +72,8 @@ def unreadableText(picture: Path) -> str:
 
 def noModelText(model: ImageModel) -> str:
     return (f"Comparing by AI Image Embeddings needs the AI model, {model.name}, which is "
-            "not on this computer yet.\n\nPress Describe Images on the Search Parameters "
-            "tab: it downloads the model and describes the images in the search folders. "
+            "not on this computer yet.\n\nPress Index Images on the Search Parameters "
+            "tab: it downloads the model and indexes the images in the search folders. "
             "Or choose Perceptual Hash under More Options, which needs no model.")
 
 
@@ -198,7 +198,7 @@ def pictureVector(picture: Path, outcome: SearchOutcome,
 
 def embedPicture(picture: Path, outcome: SearchOutcome,
                  makeEmbedder: Callable[[], ImageEmbedder] | None) -> np.ndarray | None:
-    """Describe the whole picture with the AI model, as Describe Images would."""
+    """Describe the whole picture with the AI model, as Index Images would."""
     model = modelFiles.defaultImageModel
     if makeEmbedder is None:
         if not modelFiles.isInstalled(model):

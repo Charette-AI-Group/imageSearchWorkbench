@@ -123,11 +123,14 @@ which also puts Coming Soon on its card). File Name Contains takes `*`, `?` and 
 
 Describe It, and Duplicates and Like an Image by AI, compare what images show. For that, every
 image is described once, in the background, and the description kept
-(`services/imageIndex/`, shown by `ui/imageIndex/imageIndexBar.py` in step 2):
+(`services/imageIndex/`, shown by `ui/imageIndex/imageIndexBar.py` in step 2). The code says
+*describe* for working out an image's vectors; the app says *index*: the **Image Index** box,
+**Index Images**. It was **Image Descriptions** and **Describe Images**, which sent people
+looking for where to type a description, when the vectors hold no words.
 
 - **The model** is OpenAI's CLIP ViT-B/32 (MIT licence), the image half, as exported to
   ONNX by `Xenova/clip-vit-base-patch32` on Hugging Face. It is not shipped: the first
-  **Describe Images** asks, then downloads it (352 MB) to `%LOCALAPPDATA%\Image Search
+  **Index Images** asks, then downloads it (352 MB) to `%LOCALAPPDATA%\Image Search
   Workbench\models\`. `modelFiles.py` pins one revision of the file by its commit and
   checks the download's size and SHA-256 before putting it in place. `onnxruntime` runs it on
   the CPU, on up to 8 cores (`appConfig.indexThreads`): measured on 32 cores, it describes

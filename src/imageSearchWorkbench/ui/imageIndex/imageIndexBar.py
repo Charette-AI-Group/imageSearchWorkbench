@@ -1,8 +1,10 @@
-"""The image descriptions, in step 2: how many images are described, and describing the rest.
+"""The image index, in step 2: how many images are indexed, and indexing the rest.
 
 Shown under the options of the searches that compare what images show. It
-says how many images in the search folders are described, and Describe Images
-describes the others - downloading the AI model first, once the user agrees.
+says how many images in the search folders are indexed, and Index Images
+indexes the others - downloading the AI model first, once the user agrees.
+The index holds numbers, not words, so the box says "index" where the code
+says "describe": a picture's vectors are its description (indexStore).
 The run goes on in the background, here with its progress and Stop; stopped,
 the next run carries on where it stopped. A run in progress stays shown even
 when another kind of search is chosen, so it can be followed and stopped.
@@ -31,14 +33,15 @@ from imageSearchWorkbench.services.imageIndex import indexText
 from imageSearchWorkbench.services.imageIndex.imageIndexer import ImageIndexer
 from imageSearchWorkbench.ui.widgets.textTones import setTone, toneLabel
 
-barTitle = "Image Descriptions"
-barHint = ("Describe It, and the other searches by AI Image Embeddings, compare what images "
-           "show. An AI model on this computer describes each image once; the descriptions are "
-           "kept, so later only new or changed images are described.")
-countingText = "Counting the images described..."
-notCountedText = "The images described could not be counted."
+barTitle = "Image Index"
+barHint = ("Searches by AI Image Embeddings, and Describe It, compare what images show. An AI "
+           "model on this computer looks at each image once and keeps a fingerprint of what it "
+           "shows, made of numbers rather than words; later, only new or changed images are "
+           "indexed.")
+countingText = "Counting the images indexed..."
+notCountedText = "The images indexed could not be counted."
 chooseFolderFirst = "Choose a folder to search first, in step 1."
-stoppingText = "Stopping, once this image is described..."
+stoppingText = "Stopping, once this image is indexed..."
 downloadTitle = "Download the AI Model?"
 barStyle = """
 QFrame#imageIndexBar {
@@ -84,11 +87,11 @@ class ImageIndexBar(QFrame):
         self.progressBar.setMaximumHeight(8)
         self.progressLabel = toneLabel("", "normal", wrap=True)
         self.progressLabel.setObjectName("indexProgressLabel")
-        self.describeButton = QPushButton("Describe Images")
-        self.describeButton.setObjectName("describeImagesButton")
-        self.describeButton.clicked.connect(self.onDescribeClicked)
+        self.indexButton = QPushButton("Index Images")
+        self.indexButton.setObjectName("indexImagesButton")
+        self.indexButton.clicked.connect(self.onIndexClicked)
         self.stopButton = QPushButton("Stop")
-        self.stopButton.setObjectName("stopDescribingButton")
+        self.stopButton.setObjectName("stopIndexingButton")
         self.stopButton.clicked.connect(self.onStopClicked)
 
         statusRow = QHBoxLayout()
@@ -98,7 +101,7 @@ class ImageIndexBar(QFrame):
         statusColumn.addWidget(self.progressLabel)
         statusColumn.addWidget(self.progressBar)
         statusRow.addLayout(statusColumn, 1)
-        statusRow.addWidget(self.describeButton)
+        statusRow.addWidget(self.indexButton)
         statusRow.addWidget(self.stopButton)
 
         layout = QVBoxLayout(self)
@@ -111,7 +114,7 @@ class ImageIndexBar(QFrame):
     # ------------------------------------------------------------- showing --
 
     def setWanted(self, wanted: bool) -> None:
-        """Whether the chosen search needs the images described; a run shows regardless."""
+        """Whether the chosen search needs the images indexed; a run shows regardless."""
         self.wanted = wanted
         self.updateVisibility()
 
@@ -154,12 +157,12 @@ class ImageIndexBar(QFrame):
         for widget in (self.progressBar, self.progressLabel, self.stopButton):
             widget.setVisible(False)
         self.coverageLabel.setVisible(True)
-        self.describeButton.setVisible(True)
+        self.indexButton.setVisible(True)
         self.stopButton.setEnabled(True)
 
     def showRunning(self) -> None:
         self.coverageLabel.setVisible(False)
-        self.describeButton.setVisible(False)
+        self.indexButton.setVisible(False)
         for widget in (self.progressBar, self.progressLabel, self.stopButton):
             widget.setVisible(True)
         self.progressBar.setRange(0, 0)  # busy, until there is a total
@@ -167,7 +170,7 @@ class ImageIndexBar(QFrame):
 
     # ---------------------------------------------------------------- runs --
 
-    def onDescribeClicked(self) -> None:
+    def onIndexClicked(self) -> None:
         if not self.folder.folders:
             self.statusMessage.emit(chooseFolderFirst)
             return
@@ -208,7 +211,7 @@ class ImageIndexBar(QFrame):
         self.showIdle()
         if not self.runFailed:
             self.statusMessage.emit(indexText.describeOutcome(progress))
-        self.countedFolder = None  # the run changed what is described: count again when shown
+        self.countedFolder = None  # the run changed what is indexed: count again when shown
         self.updateVisibility()
 
     def shutDown(self, waitMilliseconds: int) -> None:

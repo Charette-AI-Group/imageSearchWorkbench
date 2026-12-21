@@ -1,7 +1,7 @@
 """The real AI model, run through the same steps as the indexing job.
 
 Skipped unless the model has been downloaded on this computer (by the app, the
-first time Describe Images is pressed): the other tests use a stand-in, so this
+first time Index Images is pressed): the other tests use a stand-in, so this
 is what checks that the model, its inputs and the preparation agree.
 """
 

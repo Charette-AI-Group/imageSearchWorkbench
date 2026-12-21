@@ -1,4 +1,4 @@
-"""Tests for the image descriptions bar in step 2 of Search Parameters."""
+"""Tests for the image index bar in step 2 of Search Parameters."""
 
 from __future__ import annotations
 
@@ -43,42 +43,49 @@ def waitForCount(qtbot, bar: ImageIndexBar) -> str:
     return bar.coverageLabel.text()
 
 
-def testTheBarSaysHowManyImagesAreDescribed(qtbot, bar, tmp_path) -> None:
+def testTheBoxIsAnIndexOfNumbersNotDescriptionsInWords(bar) -> None:
+    """"Image Descriptions" and "Describe Images" sent people looking for where to type."""
+    assert bar.titleLabel.text() == "Image Index"
+    assert bar.indexButton.text() == "Index Images"
+    assert "numbers rather than words" in bar.hintLabel.text()
+
+
+def testTheBarSaysHowManyImagesAreIndexed(qtbot, bar, tmp_path) -> None:
     bar.setFolder(pictures(tmp_path))
     assert waitForCount(qtbot, bar) == (
-        "None of the 2 images in the search folders are described yet.")
+        "None of the 2 images in the search folders are indexed yet.")
 
 
-def testDescribingShowsProgressThenTheNewCount(qtbot, bar, tmp_path) -> None:
+def testIndexingShowsProgressThenTheNewCount(qtbot, bar, tmp_path) -> None:
     bar.setFolder(pictures(tmp_path))
     waitForCount(qtbot, bar)
     with qtbot.waitSignal(bar.statusMessage, timeout=10000) as status:
-        bar.describeButton.click()
-        assert bar.stopButton.isVisibleTo(bar) and not bar.describeButton.isVisibleTo(bar)
+        bar.indexButton.click()
+        assert bar.stopButton.isVisibleTo(bar) and not bar.indexButton.isVisibleTo(bar)
 
-    assert status.args[0].startswith("Described 2 images in")
-    assert bar.describeButton.isVisibleTo(bar) and not bar.stopButton.isVisibleTo(bar)
-    assert waitForCount(qtbot, bar) == "All 2 images in the search folders are described."
+    assert status.args[0].startswith("Indexed 2 images in")
+    assert bar.indexButton.isVisibleTo(bar) and not bar.stopButton.isVisibleTo(bar)
+    assert waitForCount(qtbot, bar) == "All 2 images in the search folders are indexed."
 
 
 def testARunFinishedWhileHiddenIsCountedWhenShownAgain(qtbot, bar, tmp_path) -> None:
     bar.setFolder(pictures(tmp_path))
     waitForCount(qtbot, bar)
     with qtbot.waitSignal(bar.indexer.finished, timeout=10000):
-        bar.describeButton.click()
+        bar.indexButton.click()
         bar.setWanted(False)  # another kind of search chosen while it runs
         assert not bar.isHidden()  # a run stays shown, so it can be followed and stopped
     assert bar.isHidden()
 
     bar.setWanted(True)
-    assert waitForCount(qtbot, bar) == "All 2 images in the search folders are described."
+    assert waitForCount(qtbot, bar) == "All 2 images in the search folders are indexed."
 
 
 def testWithNoFolderTheBarSaysToChooseOne(qtbot, bar) -> None:
     bar.setFolder(FolderCriteria())
     assert bar.coverageLabel.text() == imageIndexBar.chooseFolderFirst
     with qtbot.waitSignal(bar.statusMessage) as status:
-        bar.describeButton.click()
+        bar.indexButton.click()
     assert status.args[0] == imageIndexBar.chooseFolderFirst
 
 
@@ -91,7 +98,7 @@ def testNothingIsDownloadedUnlessTheUserAgrees(qtbot, monkeypatch, tmp_path) -> 
     asked: list[bool] = []
     monkeypatch.setattr(made, "confirmDownload", lambda: asked.append(True) or False)
 
-    made.describeButton.click()
+    made.indexButton.click()
 
     assert asked and not indexer.isBusy()
     assert "downloads the AI model" in waitForCount(qtbot, made)
@@ -107,11 +114,11 @@ def testAFailedRunGoesToADialogNotTheStatusBar(qtbot, bar, tmp_path) -> None:
     statuses: list[str] = []
     bar.statusMessage.connect(statuses.append)
     with qtbot.waitSignal(bar.errorMessage, timeout=10000) as failed:
-        bar.describeButton.click()
+        bar.indexButton.click()
     qtbot.waitUntil(lambda: not bar.indexer.isBusy(), timeout=10000)
 
-    assert failed.args[0] == "Could Not Describe the Images"
-    assert statuses == [] and bar.describeButton.isVisibleTo(bar)
+    assert failed.args[0] == "Could Not Index the Images"
+    assert statuses == [] and bar.indexButton.isVisibleTo(bar)
 
 
 def testTheBarShowsOnlyForSearchesThatCompareWhatImagesShow(qtbot, installed) -> None:

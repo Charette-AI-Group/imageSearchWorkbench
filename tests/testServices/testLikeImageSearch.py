@@ -137,4 +137,4 @@ def testByAiWithoutTheModelIsAFailureSayingWhatToDo(qapp, tmp_path) -> None:
 
     outcome = findLikeImage(likeSearch(tmp_path / "folder", picture, method=byAi))
 
-    assert "needs the AI model" in outcome.failure and "Describe Images" in outcome.failure
+    assert "needs the AI model" in outcome.failure and "Index Images" in outcome.failure

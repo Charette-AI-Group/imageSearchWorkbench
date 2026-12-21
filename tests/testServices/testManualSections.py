@@ -16,9 +16,9 @@ def testASectionIsNamedTheWayGitHubNamesTheHeading() -> None:
 
 
 def testHeadingsInCodeAreNotHeadings() -> None:
-    text = "# Manual\n\n```\n# not a heading\n```\n\n## Image Descriptions ##\n"
+    text = "# Manual\n\n```\n# not a heading\n```\n\n## Image Index ##\n"
     assert [(heading.level, heading.text) for heading in manualSections.headingsOf(text)] == [
-        (1, "Manual"), (2, "Image Descriptions")]
+        (1, "Manual"), (2, "Image Index")]
 
 
 def testTheHeadingForASectionIsFound() -> None:

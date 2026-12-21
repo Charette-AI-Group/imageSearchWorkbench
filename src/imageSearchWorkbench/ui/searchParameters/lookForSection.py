@@ -5,7 +5,7 @@ card per kind of search; Anything, the default, puts no condition on the
 picture. Only the chosen card's options are shown. The kinds whose engines are
 still being developed say so on their cards, rather than only after a search.
 Under the options of the kinds that compare what images show, the image
-descriptions they need: how many are done, and describing the rest.
+index they need: how many images are indexed, and indexing the rest.
 """
 
 from __future__ import annotations

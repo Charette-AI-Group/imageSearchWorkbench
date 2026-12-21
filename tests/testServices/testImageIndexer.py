@@ -156,7 +156,7 @@ def testAModelThatCannotStartEndsTheRunWithAMessage(qtbot, indexer, tmp_path) ->
             indexer.describe(folderOf(tmp_path))
 
     title, message = failed.args
-    assert title == "Could Not Describe the Images" and "bad file" in message
+    assert title == "Could Not Index the Images" and "bad file" in message
     assert str(appConfig.modelsDir) in message  # what to delete to download it again
     assert ended.args[0].phase == IndexPhase.stopped
     assert not indexer.isBusy()
@@ -219,4 +219,4 @@ def testAnIndexThatCannotBeKeptEndsTheRunWithAMessage(qtbot, indexer, monkeypatc
 
     with qtbot.waitSignal(indexer.coverageFailed, timeout=10000) as countFailed:
         indexer.countCoverage(folderOf(tmp_path))
-    assert countFailed.args[0] == "Could Not Count the Described Images"
+    assert countFailed.args[0] == "Could Not Count the Indexed Images"

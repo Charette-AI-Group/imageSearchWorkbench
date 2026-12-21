@@ -79,8 +79,8 @@ def leftOutNotes(outcome: SearchOutcome) -> list[str]:
                                     outcome.thresholdPercent))
     if outcome.notDescribed:
         notes.append(f"{plural(outcome.notDescribed, 'image')} not compared, as not "
-                     "described yet: Describe Images, on the Search Parameters tab, "
-                     "describes them.")
+                     "indexed yet: Index Images, on the Search Parameters tab, "
+                     "indexes them.")
     if outcome.unreadableImages:
         notes.append(f"{plural(outcome.unreadableImages, 'file')} not compared, as "
                      f"{'it cannot' if outcome.unreadableImages == 1 else 'they cannot'} "

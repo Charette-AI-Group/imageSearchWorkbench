@@ -44,7 +44,7 @@ to their defaults; add at least one search folder.*
 | Step | What it does |
 |------|--------------|
 | **1 Where to Look** | The folders to search. **Add Folders...** adds them, **Remove Selected** and **Clear All** take them away. Removing a folder takes its images off the **Search Results** tab too, unless a folder still in the list holds them (a parent folder, with **Include Subfolders** ticked for the search); the image you were looking at stays in view, or the next one if it went. Emptying the list (with **Clear All**, by removing the last folder, or with **Reset to Defaults**) clears the results altogether, and stops a search still running. Click a folder to select it, Ctrl-click to select several, or Shift-click for a run of them; click an empty part of the list, or anywhere else in the window, to unselect them all. In the folder dialog, pick several folders at once: **Ctrl-click** each one you want, or click the first and **Shift-click** the last to take every folder between. **Double-click** a listed folder (or select it and press Enter) to change it: the folder dialog opens at that folder, so you can pick one or more of its subfolders to narrow the search, go up to a parent folder to widen it, or choose a different folder altogether. What you pick takes the old folder's place. The list is always kept in order by path, with numbers in number order (2 before 10), so folders you add later go where they belong rather than at the end. A folder already in the list is never listed twice. **Images Found**, next to each folder, says how many image files it holds by type, most numerous first, for example `100 jpg, 5 tif, 3 bmp`; hover over it for the total. It shows **Counting...** while a large folder is being counted (the app stays usable meanwhile), **None** when the folder has no files of the listed types, and **Not found** when the folder is not there. The counts follow **Include Subfolders** and **File Types**: change either and the folders are counted again. A long folder path is shortened in the middle to fit; hover over it to see it whole. **Include Subfolders** searches everything below them too. The folders are remembered for next time as soon as you change them. **File Types**, under **More Options**, lists the extensions that count as images, separated by commas; the usual image types are there already. |
-| **2 What to Look For** | **File Name Contains**, the large box at the top, keeps images whose file name contains the text you type, with `*`, `?` and `;` for the parts you do not know; see [File Name Contains](#file-name-contains). It works with every kind of search. Under the box, **And Look Like** offers four kinds of search, one at a time; click a card to choose it, and only its options are shown. **Anything**, the default, puts no condition on what the picture shows. **Duplicates** finds images that are copies of each other, even resized or saved again; see [Duplicates](#duplicates). **Like an Image** finds the copies of one picture you choose with **Choose Image...**, or drop on the tab from File Explorer, or images like it; see [Like an Image](#like-an-image). For both, the slider sets how alike images must be, from **Loosely Alike** to **Nearly Identical**, and **More Options** holds the **Method** that compares them; for **Like an Image** it also holds **Maximum Results**, how many of the most alike are listed (5 until you change it). **Describe It** finds images matching words you type, such as *a red canoe on a lake at sunset*; **More Options** holds the **AI Model** and **Maximum Results**, the number of best matches kept. **Describe It** is marked **Coming Soon**: it can be set up, but a search does not apply it yet. Under the options of **Describe It**, and of **Duplicates** and **Like an Image** when their **Method** is **AI Image Embeddings**, the **Image Descriptions** box gets the images ready for them; see [Image Descriptions](#image-descriptions). |
+| **2 What to Look For** | **File Name Contains**, the large box at the top, keeps images whose file name contains the text you type, with `*`, `?` and `;` for the parts you do not know; see [File Name Contains](#file-name-contains). It works with every kind of search. Under the box, **And Look Like** offers four kinds of search, one at a time; click a card to choose it, and only its options are shown. **Anything**, the default, puts no condition on what the picture shows. **Duplicates** finds images that are copies of each other, even resized or saved again; see [Duplicates](#duplicates). **Like an Image** finds the copies of one picture you choose with **Choose Image...**, or drop on the tab from File Explorer, or images like it; see [Like an Image](#like-an-image). For both, the slider sets how alike images must be, from **Loosely Alike** to **Nearly Identical**, and **More Options** holds the **Method** that compares them; for **Like an Image** it also holds **Maximum Results**, how many of the most alike are listed (5 until you change it). **Describe It** finds images matching words you type, such as *a red canoe on a lake at sunset*; **More Options** holds the **AI Model** and **Maximum Results**, the number of best matches kept. **Describe It** is marked **Coming Soon**: it can be set up, but a search does not apply it yet. Under the options of **Describe It**, and of **Duplicates** and **Like an Image** when their **Method** is **AI Image Embeddings**, the **Image Index** box gets the images ready for them; see [Image Index](#image-index). |
 | **3 Narrow It Down** | Optional filters, each folded into one line that says what it is set to: **Date** (*Any date*), **Camera** (*Any camera*) and **Location** (*With or without a GPS location*). A filter that is set stands out in bold and colour, so you can see which ones are in force without opening any. Click a line to open it, and again to close it. In **Date**, **Filter by Date** keeps images from a date range, by the date they were taken (from the camera's EXIF data) or the date the file was last modified. In **Camera**, **Camera Make** and **Camera Model** keep images whose EXIF data contains that text. In **Location**, **Only Images with a GPS Location** keeps geotagged images. |
 
 **Start Search** checks the search first. If something is missing, such as a search folder or
@@ -107,7 +107,7 @@ compared:
 | Method | Finds | What it takes |
 |--------|-------|---------------|
 | **Perceptual Hash** (the default) | Copies of a picture: resized, saved again at another quality, or in another format such as PNG. A copy cropped even a little is often missed, and one in other colours is not found. | Each image is read once, several hundred a second on a recent computer: under a minute for 10,000 photos. What is read is kept, so the next search reads only new or changed images. |
-| **AI Image Embeddings** | The same picture, even edited: cropped a little, or in other colours. Toward **Loosely Alike**, pictures of the same scene, such as shots taken one after another. | No images are read during the search, but they must be described first; see [Image Descriptions](#image-descriptions). Images not described yet are left out, and the summary says how many. |
+| **AI Image Embeddings** | The same picture, even edited: cropped a little, or in other colours. Toward **Loosely Alike**, pictures of the same scene, such as shots taken one after another. | No images are read during the search, but they must be indexed first; see [Image Index](#image-index). Images not indexed yet are left out, and the summary says how many. |
 
 - **Start at the default, 90 %.** With **Perceptual Hash** it finds copies and very little else.
   If a group holds pictures that are not copies, move the slider toward **Nearly Identical**.
@@ -116,6 +116,9 @@ compared:
   slides may come out as one group. Look at a group before acting on it.
 - **A small copy saved at a low quality** can fall short of 90 % with **AI Image Embeddings**;
   **Perceptual Hash** finds it.
+- **There is nothing to type** with **AI Image Embeddings**: like **Perceptual Hash**, it
+  compares the pictures with each other, by what they show. Finding pictures from words you
+  type is **Describe It**.
 - **While it reads**, the summary and the status bar say how far it has got. Starting another
   search stops it; what was read by then is kept.
 - **Files that cannot be read as pictures** are left out and counted in the summary.
@@ -143,48 +146,52 @@ the 5 most alike are listed*, and a note under it says how many more are not lis
 The slider and the **Method** work as for [Duplicates](#duplicates), and on the same scale: at
 the default, 90 %, **Perceptual Hash** finds the picture's copies, resized, saved again or in
 another format, and very little else. Toward **Loosely Alike**, **AI Image Embeddings** finds
-pictures of the same scene too. **AI Image Embeddings** describes the picture with the AI model
-if it is not among the images described, which takes a second or two; the model must be
-downloaded first, which **Describe Images** does.
+pictures of the same scene too. **AI Image Embeddings** has the AI model look at the picture
+if it is not in the image index, which takes a second or two; the model must be downloaded
+first, which **Index Images** does.
 
 - **Right-click an image on Search Results** and choose **Find Copies of This Image** to look
   for its copies straight away: it sets **Like an Image** to that image and starts the search,
   with the slider raised to 90 % if it was lower.
 - **A picture the app cannot read** stops the search, and a message says why.
 
-### Image Descriptions
+### Image Index
 
-**Describe It** compares what images show, not their names. For that,
-each image is first described by an AI model that runs on your computer. It looks at the
-whole picture and at nine overlapping parts of it, so something that fills only part of a
-photo, such as a car or a face, can still be found. The descriptions are kept, so an image is
-described only once; later, only new or changed images are described. **Duplicates** and
-**Like an Image** need them too when their **Method** is **AI Image Embeddings**.
+**AI Image Embeddings** and **Describe It** compare what images show, not their names. For
+that, an AI model that runs on your computer first looks at each image and keeps a
+fingerprint of what it shows: a list of numbers, not words. It looks at the whole picture and
+at nine overlapping parts of it, so something that fills only part of a photo, such as a car
+or a face, can still be found. The fingerprints are kept in the image index, so an image is
+looked at only once; later, only new or changed images are indexed.
 
-When one of these is chosen in step 2, the **Image Descriptions** box under its options says
-how many images in the search folders are described, for example *4,812 of the 6,242 images
-in the search folders are described.* **Describe Images** describes the rest.
+- **Duplicates** and **Like an Image**, when their **Method** is **AI Image Embeddings**,
+  compare the fingerprints of the images with each other: there is nothing to type.
+- **Describe It** compares them with the words you type.
+
+When one of these is chosen in step 2, the **Image Index** box under its options says how
+many images in the search folders are indexed, for example *4,812 of the 6,242 images in the
+search folders are indexed.* **Index Images** indexes the rest.
 
 - **The first time**, the app asks before downloading the AI model, CLIP ViT-B/32 (352 MB),
   from huggingface.co. It is downloaded once, and checked to be exactly the published file.
   From then on it works offline. Your images are never sent anywhere.
 - **While it works**, the box shows how many images are done and about how long is left. You
   can go on using the app meanwhile, on either tab. Expect about 5 images a second on a recent
-  computer, so roughly 20 minutes for 6,000 images; a large collection is best described
+  computer, so roughly 20 minutes for 6,000 images; a large collection is best indexed
   over a few sittings, with **Stop** in between.
-- **Stop** stops once the image in hand is described. Nothing done is lost: **Describe
-  Images** carries on from there, today or another day. Closing the app stops it the same way.
+- **Stop** stops once the image in hand is indexed. Nothing done is lost: **Index Images**
+  carries on from there, today or another day. Closing the app stops it the same way.
 - **A file that is not a picture**, or is damaged, is passed over and counted apart; it is
   tried again only once the file changes.
 
-**Describe It** is still being built, which is why its card says **Coming Soon**; describing
+**Describe It** is still being built, which is why its card says **Coming Soon**; indexing
 the images now gets them ready. **Duplicates** and **Like an Image** by **AI Image
-Embeddings** use the descriptions already.
+Embeddings** use the index already.
 
-The model and the descriptions are kept in the *Image Search Workbench* folder in
-*%LOCALAPPDATA%*: 352 MB for the model, and about 10 KB for each image described (about 1 GB
+The model and the index are kept in the *Image Search Workbench* folder in
+*%LOCALAPPDATA%*: 352 MB for the model, and about 10 KB for each image indexed (about 1 GB
 for 100,000 images). Deleting that folder frees the room; the model is downloaded again, and the
-images described again, the next time **Describe Images** is pressed.
+images indexed again, the next time **Index Images** is pressed.
 
 ### Search Results
 

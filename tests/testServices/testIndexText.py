@@ -19,12 +19,12 @@ def testDurationsAreRoundedTheWayPeopleSayThem() -> None:
     assert indexText.durationText(3 * 3600) == "about 3 hours"
 
 
-def testCoverageSaysHowManyAreDescribed() -> None:
-    assert coverage(0, 0) == "No images in the search folders to describe."
-    assert coverage(6242, 0) == "None of the 6,242 images in the search folders are described yet."
-    assert coverage(6242, 4812) == "4,812 of the 6,242 images in the search folders are described."
-    assert coverage(6242, 6242) == "All 6,242 images in the search folders are described."
-    assert coverage(1, 1) == "The image in the search folders is described."
+def testCoverageSaysHowManyAreIndexed() -> None:
+    assert coverage(0, 0) == "No images in the search folders to index."
+    assert coverage(6242, 0) == "None of the 6,242 images in the search folders are indexed yet."
+    assert coverage(6242, 4812) == "4,812 of the 6,242 images in the search folders are indexed."
+    assert coverage(6242, 6242) == "All 6,242 images in the search folders are indexed."
+    assert coverage(1, 1) == "The image in the search folders is indexed."
 
 
 def testCoverageMentionsUnreadableFiles() -> None:
@@ -34,7 +34,7 @@ def testCoverageMentionsUnreadableFiles() -> None:
 
 def testCoverageWarnsOfTheDownloadOnlyWhileThereIsWorkForTheModel() -> None:
     assert coverage(10, 0, installed=False).endswith(
-        "Describing them first downloads the AI model, CLIP ViT-B/32 (352 MB).")
+        "Indexing them first downloads the AI model, CLIP ViT-B/32 (352 MB).")
     assert "downloads" not in coverage(10, 9, 1, installed=False)
     assert "downloads" not in coverage(10, 0, installed=True)
 
@@ -45,25 +45,26 @@ def testProgressSaysWhatIsGoingOn() -> None:
         "Downloading the AI model: 120 MB of 352 MB")
     assert indexText.describeProgress(IndexProgress(
         IndexPhase.describing, 6242, 4812, secondsLeft=25 * 60)) == (
-        "Describing images: 4,812 of 6,242, about 25 minutes left")
+        "Indexing images: 4,812 of 6,242, about 25 minutes left")
     assert indexText.describeProgress(IndexProgress(IndexPhase.describing, 10, 1)) == (
-        "Describing images: 1 of 10")
+        "Indexing images: 1 of 10")
 
 
 def testTheOutcomeSaysWhatWasDoneAndHowToCarryOn() -> None:
     stopped = indexText.describeOutcome(IndexProgress(
         IndexPhase.stopped, 6242, 1200, describedNow=300, seconds=600))
-    assert stopped.startswith("Describing stopped, with 1,200 of the 6,242 images")
+    assert stopped.startswith("Indexing stopped, with 1,200 of the 6,242 images")
+    assert stopped.endswith("Index Images carries on where it stopped.")
     assert "carries on where it stopped" in stopped
     assert indexText.describeOutcome(IndexProgress(
         IndexPhase.finished, 8, 8, describedNow=8, seconds=30)) == (
-        "Described 8 images in less than a minute. All 8 images in the search folders are "
-        "described.")
+        "Indexed 8 images in less than a minute. All 8 images in the search folders are "
+        "indexed.")
     assert indexText.describeOutcome(IndexProgress(
         IndexPhase.finished, 8, 8, describedNow=7, unreadable=1, seconds=30)) == (
-        "Described 7 images in less than a minute. 1 file could not be read as a picture.")
+        "Indexed 7 images in less than a minute. 1 file could not be read as a picture.")
     assert indexText.describeOutcome(IndexProgress(IndexPhase.finished, 8, 8)) == (
-        "Every image in the search folders was already described.")
+        "Every image in the search folders was already indexed.")
 
 
 def testTheDownloadQuestionSaysWhatWhereAndThatImagesStayHere() -> None:

@@ -35,8 +35,8 @@ from imageSearchWorkbench.services.imageIndex.indexWorkers import (
 from imageSearchWorkbench.services.searchWorkers import StoppableWorker
 
 downloadFailedTitle = "Could Not Download the AI Model"
-modelFailedTitle = "Could Not Describe the Images"
-coverageFailedTitle = "Could Not Count the Described Images"
+modelFailedTitle = "Could Not Index the Images"
+coverageFailedTitle = "Could Not Count the Indexed Images"
 
 
 class ImageIndexer(QObject):

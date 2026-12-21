@@ -66,8 +66,8 @@ def testNoDuplicatesSaysHowManyWereCompared() -> None:
 def testImagesLeftOutAreSaidWithWhatToDo() -> None:
     outcome = SearchOutcome(duplicates=True, notDescribed=12, unreadableImages=1)
     assert leftOutNotes(outcome) == [
-        "12 images not compared, as not described yet: Describe Images, on the Search "
-        "Parameters tab, describes them.",
+        "12 images not compared, as not indexed yet: Index Images, on the Search "
+        "Parameters tab, indexes them.",
         "1 file not compared, as it cannot be read as pictures."]
 
 
