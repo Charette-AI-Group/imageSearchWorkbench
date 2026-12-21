@@ -17,6 +17,9 @@ Image looks for (droppedPicture). Find Copies of This Image, on the Search
 Results tab, comes here as findCopiesOf: the same, at least as alike as the
 default, and searched at once.
 
+parametersChanged sends the form as it is after every change, so the Search
+Results tab can say when what it shows is no longer what the form asks for.
+
 To add a search option, put its control in the step it belongs to; to add a
 step, write a SearchSection and add it to `buildSections` - the tab loads,
 reads and resets every section the same way.
@@ -74,6 +77,9 @@ class SearchParametersView(ReportingView):
     # removed, replaced, cleared, or reset): results from folders no longer
     # listed are no longer asked for.
     searchFoldersChanged = Signal(list)
+    # The form as it is now, a SearchParameters, after every change: the results tab
+    # says when what it shows is no longer what the form asks for.
+    parametersChanged = Signal(object)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -144,6 +150,7 @@ class SearchParametersView(ReportingView):
         self.loading = False
         self.refreshSummary()
         self.requestNameCount()
+        self.parametersChanged.emit(self.parameters())
 
     def onFormChanged(self) -> None:
         if self.loading:
@@ -151,6 +158,7 @@ class SearchParametersView(ReportingView):
         self.refreshSummary()
         self.reportStatus(self.summary)
         self.countTimer.start()
+        self.parametersChanged.emit(self.parameters())
 
     def refreshSummary(self) -> None:
         parameters = self.parameters()

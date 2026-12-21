@@ -114,7 +114,12 @@ in the palette's highlight colour, and opens into its page.
   (`ui/widgets/fileNameEditor.py`) that edits the name without its extension and checks it
   live against the folder's names (`services/renameService.py`, read by a `TaskRunner`
   from `services/backgroundTask.py`). The results view does the rename itself in the
-  background and reports a refusal in a dialog.
+  background and reports a refusal in a dialog. The summary's layout is
+  `ui/searchResults/resultsSummary.py`. Results belong to the search that found them:
+  the Search Parameters view sends the form after every change (`parametersChanged`), and
+  the results view (`setForm`) compares its criteria lines with those of the search shown.
+  When they differ, the summary starts with *The search parameters have changed since this
+  search* and a Search Again link, which the window runs as Start Search from the form's tab.
 
 `imageSearchService` applies the folders, file types, File Name Contains and the
 file-modified date today, and Duplicates, Like an Image and Describe It go on from the images

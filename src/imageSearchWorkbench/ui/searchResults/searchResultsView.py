@@ -22,6 +22,9 @@ loader. The status bar says which image is on screen, counted in all of them
 Results belong to the folders they were found in. When a search folder is
 removed, its images are taken off (keepFolders), unless a folder still
 listed holds them too; when the list is emptied, the results are cleared.
+Results also belong to the search that found them: once the Search
+Parameters tab asks for something else (setForm), the summary says so first,
+with Search Again to search as the tab is set now.
 
 A Duplicates search lists its images group by group: each name says which
 group and which copy it is (Group 5 of 120, copy 2 of 3), every other group
@@ -64,22 +67,14 @@ from imageSearchWorkbench.services.resultPagesService import (
     pageCount,
     pageSlice,
 )
-from imageSearchWorkbench.services.searchOutcomeText import (
-    alikeCaption,
-    describeHint,
-    groupsHint,
-    leftOutNotes,
-    likeHint,
-    notRunText,
-    openHint,
-    outcomeStatus,
-    takenOffNote,
-)
+from imageSearchWorkbench.services.searchOutcomeText import alikeCaption, outcomeStatus
 from imageSearchWorkbench.services.searchWorkers import (
     SearchWorker,
     StoppableWorker,
     ThumbnailLoader,
 )
+from imageSearchWorkbench.services.statusText import joinStatus
+from imageSearchWorkbench.ui.searchResults import resultsSummary
 from imageSearchWorkbench.ui.widgets.filmStrip import FilmStrip
 from imageSearchWorkbench.ui.widgets.pageBar import PageBar
 from imageSearchWorkbench.ui.widgets.reportingView import ReportingView
@@ -94,6 +89,8 @@ class SearchResultsView(ReportingView):
     tabTitle = "Search Results"
     # An image the user wants the copies of, from the strip's right-click menu.
     findCopiesRequested = Signal(Path)
+    # Search Again, in the summary once the search parameters have changed since.
+    searchAgainRequested = Signal()
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -101,7 +98,9 @@ class SearchResultsView(ReportingView):
         self.thumbnailLoader: ThumbnailLoader | None = None
         # Stopped workers are kept referenced until their threads have ended.
         self.retiredWorkers: list[StoppableWorker] = []
-        self.criteriaLines: list[str] = []
+        self.criteriaLines: list[str] = []  # what the search shown asked for
+        self.formLines: list[str] = []  # what the Search Parameters tab asks for now
+        self.footer = ""  # how the search shown went, under its criteria
         self.renames = TaskRunner(self)
         self.found: list[Path] = []  # every image the search listed, in order
         self.groupOf: list[int] = []  # Duplicates: the group of each image found
@@ -117,6 +116,10 @@ class SearchResultsView(ReportingView):
         self.summaryLabel.setObjectName("summaryLabel")
         self.summaryLabel.setWordWrap(True)
         self.summaryLabel.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
+        links = Qt.TextInteractionFlag
+        self.summaryLabel.setTextInteractionFlags(links.LinksAccessibleByMouse
+                                                  | links.LinksAccessibleByKeyboard)
+        self.summaryLabel.linkActivated.connect(self.onSummaryLink)
         orientation = (Qt.Orientation.Horizontal
                        if appConfig.filmStripOrientation == "horizontal"
                        else Qt.Orientation.Vertical)
@@ -252,19 +255,23 @@ class SearchResultsView(ReportingView):
     def onViewChanged(self, first: int, last: int) -> None:
         """Say which image is on screen, numbered in everything found, not in its page."""
         if self.found and self.isVisible():
-            start = pageSlice(self.page, appConfig.imagesPerPage).start
-            if self.groupOf:
-                self.reportStatus(groupLabels.describeGroupView(
-                    self.groupOf, start + first, start + last))
-            else:
-                self.reportStatus(describeView(start + first, start + last, len(self.found)))
+            self.reportStatus(self.viewText(first, last))
+
+    def viewText(self, first: int, last: int) -> str:
+        start = pageSlice(self.page, appConfig.imagesPerPage).start
+        if self.groupOf:
+            return groupLabels.describeGroupView(self.groupOf, start + first, start + last)
+        return describeView(start + first, start + last, len(self.found))
 
     def showEvent(self, event: QShowEvent) -> None:
-        """Coming back to the tab: the bar may hold another tab's news; say what is in view."""
+        """Coming back to the tab: the bar may hold another tab's news; say what is in view,
+        after saying that the search parameters have changed since, if they have."""
         super().showEvent(event)
         viewed = self.filmStrip.rowsInView() if self.filmStrip.isVisible() else None
-        if viewed is not None:
-            self.onViewChanged(*viewed)
+        inView = self.viewText(*viewed) if viewed is not None and self.found else ""
+        changed = resultsSummary.changedSinceText if self.isOutOfDate() else ""
+        if inView or changed:
+            self.reportStatus(joinStatus(changed, inView))
 
     def onThumbnailsWanted(self, rows: list[int], width: int, height: int) -> None:
         if self.thumbnailLoader is not None:
@@ -392,29 +399,29 @@ class SearchResultsView(ReportingView):
     # ----------------------------------------------------------- summary --
 
     def setSummary(self, footer: str) -> None:
-        items = "".join(f"<li>{html.escape(line)}</li>" for line in self.criteriaLines)
-        self.summaryLabel.setText(f"<b>Searching for</b><ul>{items}</ul>{footer}")
+        self.footer = footer
+        self.summaryLabel.setText(resultsSummary.summaryHtml(self.criteriaLines, footer,
+                                                             self.isOutOfDate()))
+
+    def setForm(self, parameters: SearchParameters) -> None:
+        """What the Search Parameters tab asks for now; the summary says if it is not the
+        search shown."""
+        self.formLines = searchParametersService.describe(parameters)
+        if self.criteriaLines:
+            self.setSummary(self.footer)
+
+    def isOutOfDate(self) -> bool:
+        """Whether the search shown is not what the Search Parameters tab asks for now."""
+        return bool(self.criteriaLines and self.formLines
+                    and self.formLines != self.criteriaLines)
+
+    def onSummaryLink(self, link: str) -> None:
+        if link == resultsSummary.searchAgainLink:
+            self.searchAgainRequested.emit()
 
     def outcomeHtml(self, outcome: SearchOutcome) -> str:
-        if outcome.failure:
-            return f"<b>{notRunText}</b><br>" + html.escape(outcome.failure).replace("\n", "<br>")
-        parts = [f"<b>{html.escape(outcomeStatus(outcome, len(self.found)))}</b>"]
-        if self.takenOff:
-            parts.append("<i>" + html.escape(
-                takenOffNote(self.takenOff, self.alone, len(self.found))) + "</i>")
-        if self.found:
-            hints = (groupsHint if self.groupOf
-                     else likeHint(outcome) if outcome.reference is not None
-                     else describeHint if outcome.query else "")
-            parts.append(html.escape(f"{hints} {openHint}".strip()))
-        parts.extend(f"<i>{html.escape(note)}</i>" for note in leftOutNotes(outcome))
-        if outcome.notApplied:
-            parts.append("<i>Not applied yet (still being developed): "
-                         + html.escape(", ".join(outcome.notApplied)) + "</i>")
-        if outcome.unreadableFolders:
-            parts.append("<i>Could not read: " + html.escape(
-                ", ".join(str(path) for path in outcome.unreadableFolders)) + "</i>")
-        return "<br>".join(parts)
+        return resultsSummary.outcomeHtml(outcome, len(self.found), bool(self.groupOf),
+                                          self.takenOff, self.alone)
 
     # -------------------------------------------------------------- menu --
 

@@ -241,6 +241,14 @@ Removing a search folder takes its images off this tab, and the summary says how
 after a **Duplicates** search, an image whose copies all went goes too. Clearing the search
 folders clears the tab.
 
+The tab always shows the last search you ran. Change anything on **Search Parameters** after
+it, such as a search folder or the name to look for, and the summary starts with *The search
+parameters have changed since this search*: the images and the criteria listed below it are
+still those of the earlier search. The status bar says so too when you open the tab. Click
+**Search Again** at the end of that line to search as **Search Parameters** is set now; if
+something is missing, that tab comes forward and the status bar says what. Change the form
+back to what was searched, and the line goes.
+
 - **Every image is as wide as the panel**, one under the other, with its file name underneath.
   Scroll down to go through them. Each image is fitted to a 4:3 frame, never taller than the
   panel, so a whole picture is always in view; portrait pictures sit in the middle of theirs.

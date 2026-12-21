@@ -58,10 +58,25 @@ class MainWindow(QMainWindow):
         # Results belong to the folders searched: removing one takes its images off.
         self.searchParametersView.searchFoldersChanged.connect(
             self.searchResultsView.keepFolders)
+        # Results belong to the search that found them: the tab says when the form asks
+        # for something else, and Search Again there searches as the form is set now.
+        self.searchParametersView.parametersChanged.connect(self.searchResultsView.setForm)
+        self.searchResultsView.setForm(self.searchParametersView.parameters())
+        self.searchResultsView.searchAgainRequested.connect(self.onSearchAgain)
         # Right-click > Find Copies of This Image: a Like an Image search, run at once.
         self.searchResultsView.findCopiesRequested.connect(
             self.searchParametersView.findCopiesOf)
         self.setCentralWidget(self.tabWidget)
+
+    def onSearchAgain(self) -> None:
+        """Search Again, on the results tab: as Start Search, from the form's own tab.
+
+        A search that can run brings the results tab straight back. One that
+        cannot leaves the form in front, its status saying what it still needs;
+        coming forward first means the tab's own summary does not cover that.
+        """
+        self.tabWidget.setCurrentWidget(self.searchParametersView)
+        self.searchParametersView.onStartSearch()
 
     def onSearchRequested(self, parameters: SearchParameters) -> None:
         """A checked search goes to the results tab, which comes to the front."""
