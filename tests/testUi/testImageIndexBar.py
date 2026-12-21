@@ -6,6 +6,7 @@ import pytest
 from indexFixtures import ColourEmbedder, makePicture
 from parametersViewHelpers import makeView, shutDownViews  # noqa: F401  (fixture)
 
+from imageSearchWorkbench.models.imageIndex import ModelFile
 from imageSearchWorkbench.models.searchParameters import (
     FolderCriteria,
     SearchKind,
@@ -95,12 +96,12 @@ def testNothingIsDownloadedUnlessTheUserAgrees(qtbot, monkeypatch, tmp_path) -> 
     qtbot.addWidget(made)
     made.setWanted(True)
     made.setFolder(pictures(tmp_path))
-    asked: list[bool] = []
-    monkeypatch.setattr(made, "confirmDownload", lambda: asked.append(True) or False)
+    asked: list[list[ModelFile]] = []
+    monkeypatch.setattr(made, "confirmDownload", lambda files: asked.append(files) or False)
 
     made.indexButton.click()
 
-    assert asked and not indexer.isBusy()
+    assert asked == [[indexer.model.imageFile]] and not indexer.isBusy()
     assert "downloads the AI model" in waitForCount(qtbot, made)
     made.shutDown(5000)
 
@@ -144,3 +145,19 @@ def testTheTabPassesErrorsAndStatusOn(qtbot, installed) -> None:
     with qtbot.waitSignal(view.statusMessage) as status:
         view.lookForSection.indexBar.statusMessage.emit("Done")
     assert status.args == ["Done"]
+
+
+def testWithDescribeItTheBoxOffersTheTextHalfToo(qtbot, bar, monkeypatch, tmp_path) -> None:
+    bar.setWanted(True, withText=True)
+    bar.setFolder(pictures(tmp_path))
+    assert waitForCount(qtbot, bar).endswith(
+        "Describe It also needs the AI model's text half (255 MB): Index Images downloads it "
+        "first.")
+    asked: list[list[ModelFile]] = []
+    monkeypatch.setattr(bar, "confirmDownload", lambda files: asked.append(files) or False)
+
+    bar.indexButton.click()
+
+    assert asked == [list(bar.indexer.model.text.files())] and not bar.indexer.isBusy()
+    bar.setWanted(True, withText=False)  # Duplicates again: no text half needed
+    assert "text half" not in bar.coverageLabel.text()

@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 
 import pytest
 
-from imageSearchWorkbench.models.imageIndex import ModelFile
+from imageSearchWorkbench.models.imageIndex import ImageModel, ModelFile, TextModelFiles
 from imageSearchWorkbench.services.imageIndex import modelFiles
 from imageSearchWorkbench.services.imageIndex.modelFiles import ModelDownloadError, downloadFile
 
@@ -67,3 +68,50 @@ def testTheModelIsInstalledOnlyAtItsFullSize() -> None:
 def testTheModelIsPinnedToOneRevision() -> None:
     url = modelFiles.clipVitB32.imageFile.url
     assert modelFiles.clipRevision in url and "/main/" not in url
+
+
+def testTheTextHalfIsPinnedToTheSameRevision() -> None:
+    files = modelFiles.clipVitB32.text.files()
+    assert [file.fileName for file in files] == ["text_model.onnx", "vocab.json", "merges.txt"]
+    for file in files:
+        assert modelFiles.clipRevision in file.url and "/main/" not in file.url
+        assert len(file.sha256) == 64 and file.size > 0
+
+
+def smallModel() -> ImageModel:
+    """The model, with files small enough to put in place in a test."""
+    def small(name: str) -> ModelFile:
+        return ModelFile(f"https://example.invalid/{name}", name, "0" * 64, 5)
+    return dataclasses.replace(
+        modelFiles.clipVitB32, imageFile=small("vision.onnx"),
+        text=TextModelFiles(small("text.onnx"), small("vocab.json"), small("merges.txt")))
+
+
+def putInPlace(model: ImageModel, file: ModelFile, size: int | None = None) -> None:
+    path = modelFiles.filePath(model, file)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"x" * (file.size if size is None else size))
+
+
+def testTheTextHalfIsInstalledOnlyWithAllItsFilesAtFullSize() -> None:
+    model = smallModel()
+    putInPlace(model, model.text.model)
+    putInPlace(model, model.text.vocabulary)
+    putInPlace(model, model.text.merges, size=2)
+    assert not modelFiles.isTextInstalled(model)
+
+    putInPlace(model, model.text.merges)
+    assert modelFiles.isTextInstalled(model)
+    assert not modelFiles.isInstalled(model)  # the image half is apart
+
+
+def testOnlyTheFilesNotHereYetAreFetched() -> None:
+    model = smallModel()
+    assert modelFiles.missingFiles(model, withText=False) == [model.imageFile]
+    assert modelFiles.missingFiles(model, withText=True) == [model.imageFile,
+                                                             *model.text.files()]
+    putInPlace(model, model.imageFile)
+    putInPlace(model, model.text.vocabulary)
+    assert modelFiles.missingFiles(model, withText=False) == []
+    assert modelFiles.missingFiles(model, withText=True) == [model.text.model,
+                                                             model.text.merges]

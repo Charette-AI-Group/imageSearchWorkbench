@@ -34,7 +34,11 @@ class SearchOutcome:
     thresholdPercent: int = 0  # how alike they had to be
     referenceInFolders: bool = False  # the picture itself was among them, and left out
 
-    # Duplicates and Like an Image: the images compared, and those left out.
+    # Describe It only: the description looked for. The images are listed the
+    # best match first; matchedCount is how many are listed.
+    query: str = ""
+
+    # Duplicates, Like an Image and Describe It: the images compared, and those left out.
     compared: int = 0
     notDescribed: int = 0  # by AI: left out, as not described yet
     unreadableImages: int = 0  # left out, as they cannot be read as pictures

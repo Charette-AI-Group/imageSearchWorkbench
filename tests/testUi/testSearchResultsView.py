@@ -79,15 +79,14 @@ def testNothingFoundSaysSoAndHidesTheStrip(qtbot, views, tmp_path) -> None:
 def testCriteriaNotAppliedYetAreSaid(qtbot, views, tmp_path) -> None:
     makeImages(tmp_path, "a.png")
     parameters = withFolder(tmp_path)
-    parameters.kind = SearchKind.description
-    parameters.textSearch.query = "a dog"
+    parameters.filters.cameraMake = "Canon"
     view = makeView(qtbot, views)
 
     view.showSearch(parameters)
     waitForSearch(qtbot, view)
 
     assert "Not applied yet" in view.summaryLabel.text()
-    assert "Describe It" in view.summaryLabel.text()
+    assert "Camera Make" in view.summaryLabel.text()
 
 
 def testANewSearchReplacesTheOldOne(qtbot, views, tmp_path) -> None:

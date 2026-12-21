@@ -66,6 +66,7 @@ from imageSearchWorkbench.services.resultPagesService import (
 )
 from imageSearchWorkbench.services.searchOutcomeText import (
     alikeCaption,
+    describeHint,
     groupsHint,
     leftOutNotes,
     likeHint,
@@ -403,7 +404,8 @@ class SearchResultsView(ReportingView):
                 takenOffNote(self.takenOff, self.alone, len(self.found))) + "</i>")
         if self.found:
             hints = (groupsHint if self.groupOf
-                     else likeHint(outcome) if outcome.reference is not None else "")
+                     else likeHint(outcome) if outcome.reference is not None
+                     else describeHint if outcome.query else "")
             parts.append(html.escape(f"{hints} {openHint}".strip()))
         parts.extend(f"<i>{html.escape(note)}</i>" for note in leftOutNotes(outcome))
         if outcome.notApplied:

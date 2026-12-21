@@ -8,7 +8,6 @@ from pathlib import Path
 
 from searchFixtures import everythingSet, withFolder
 
-from imageSearchWorkbench import appConfig
 from imageSearchWorkbench.models.searchParameters import (
     DateSource,
     SearchKind,
@@ -121,7 +120,10 @@ def testDescribeListsOnlyTheCriteriaInUse(tmp_path) -> None:
     lines = service.describe(parameters)
     assert len(lines) == 3
     assert "a red canoe" in lines[-1]
-    assert appConfig.textSearchModels[0] in lines[-1]
+    assert lines[-1] == 'Images showing "a red canoe", the best 50 matches'
+
+    parameters.textSearch.maxResults = 1
+    assert service.describe(parameters)[-1] == 'Images showing "a red canoe", the best match'
 
 
 def testDescribeSaysEveryFilterSet(tmp_path) -> None:

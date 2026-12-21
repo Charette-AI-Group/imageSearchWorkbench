@@ -118,12 +118,3 @@ indexProgressSeconds = 0.5  # how often the progress line is brought up to date
 # wait outlasts the download's own timeout, so the thread ends before the app.
 indexStopWaitMilliseconds = 20000
 modelDownloadTimeoutSeconds = 15
-
-# Search by text description: the models offered, first is the default. None is
-# wired up yet - they name what the Search Parameters tab lets you pick while
-# the search engines are being developed.
-textSearchModels = (
-    "OpenCLIP ViT-B-32 (Local)",
-    "OpenCLIP ViT-L-14 (Local)",
-    "SigLIP So400m (Local)",
-)

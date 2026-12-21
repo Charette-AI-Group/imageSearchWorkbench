@@ -145,6 +145,28 @@ class IndexStore:
                 unreadableCount += 1
         return vectors, unreadableCount
 
+    def bestPartScores(self, stamps: list[FileStamp],
+                       vector: np.ndarray) -> tuple[dict[str, float], int]:
+        """(how well the best part of each of these very files indexed matches `vector`,
+        by fileKey, how many of them are unreadable).
+
+        A part is the whole picture or one of its tiles, so something filling only
+        part of a picture counts as much as a picture full of it. Rows are read one
+        at a time, so the index never has to fit in memory.
+        """
+        wanted = {fileKey(stamp.path): (stamp.modified, stamp.size) for stamp in stamps}
+        target = np.asarray(vector, dtype=np.float32)
+        scores: dict[str, float] = {}
+        rows = self.connection.execute("SELECT key, modified, size, tileCount, vectors FROM images")
+        for key, modified, size, tileCount, vectors in rows:
+            if wanted.get(key) == (modified, size):
+                parts = np.frombuffer(vectors, dtype=np.float16).reshape(tileCount, -1)
+                scores[key] = float((parts.astype(np.float32) @ target).max())
+        unreadable = self.stampsIn("unreadable")
+        unreadableCount = sum(1 for key, now in wanted.items()
+                              if key not in scores and unreadable.get(key) == now)
+        return scores, unreadableCount
+
     def description(self, path: Path) -> Description | None:
         row = self.connection.execute(
             "SELECT tileCount, boxes, vectors FROM images WHERE key = ?",

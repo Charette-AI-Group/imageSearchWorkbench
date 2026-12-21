@@ -91,3 +91,39 @@ def testStoresOpenedAtOnceOnANewFileAllOpen(tmp_path) -> None:
     for thread in threads:
         thread.join()
     assert errors == []
+
+
+def unit(*values: float) -> np.ndarray:
+    vector = np.array(values, dtype=np.float32)
+    return vector / np.linalg.norm(vector)
+
+
+def testEachImageIsScoredByItsBestPart(tmp_path) -> None:
+    index = store(tmp_path)
+    # a: the whole picture leans the way asked; b: only one tile, but squarely.
+    index.put(stamp("a.jpg"), vectors(2), np.stack([unit(1, 1, 0, 0), unit(0, 0, 1, 0)]))
+    index.put(stamp("b.jpg"), vectors(3),
+              np.stack([unit(0, 0, 0, 1), unit(0, 1, 0, 0), unit(1, 0, 0, 0)]))
+    index.save()
+
+    scores, unreadable = index.bestPartScores([stamp("a.jpg"), stamp("b.jpg")],
+                                              unit(1, 0, 0, 0))
+
+    assert unreadable == 0
+    assert np.isclose(scores["d:\\pictures\\a.jpg"], np.sqrt(0.5), atol=1e-3)
+    assert np.isclose(scores["d:\\pictures\\b.jpg"], 1.0, atol=1e-3)
+
+
+def testOnlyTheVeryFilesIndexedAreScored(tmp_path) -> None:
+    index = store(tmp_path)
+    index.put(stamp("a.jpg"), vectors(1), vectors(1))
+    index.put(stamp("changed.jpg", modified=1.0), vectors(1), vectors(1))
+    index.put(stamp("elsewhere.jpg"), vectors(1), vectors(1))
+    index.putUnreadable(stamp("broken.jpg"), "not a picture")
+    index.save()
+
+    scores, unreadable = index.bestPartScores(
+        [stamp("a.jpg"), stamp("changed.jpg"), stamp("broken.jpg"), stamp("new.jpg")],
+        unit(1, 1, 1, 1))
+
+    assert list(scores) == ["d:\\pictures\\a.jpg"] and unreadable == 1

@@ -16,6 +16,7 @@ from imageSearchWorkbench.models.imageIndex import (
     IndexPhase,
     IndexProgress,
     ModelFile,
+    TextModelFiles,
 )
 from imageSearchWorkbench.models.searchParameters import FolderCriteria
 from imageSearchWorkbench.services.imageIndex import modelFiles
@@ -192,6 +193,59 @@ def testAMissingModelIsDownloadedThenTheImagesDescribed(qtbot, embedder, monkeyp
     assert phases[0] == IndexPhase.downloading
     assert IndexPhase.loading in phases  # then the model was started on the images
     assert ended.args[0].describedNow == 1
+    indexer.shutDown(5000)
+
+
+def publish(folder, name: str, content: bytes) -> ModelFile:
+    source = folder / "published" / name
+    source.parent.mkdir(parents=True, exist_ok=True)
+    source.write_bytes(content)
+    return ModelFile(source.as_uri(), name, hashlib.sha256(content).hexdigest(), len(content))
+
+
+def modelWithText(tmp_path) -> tuple:
+    """The model, published in `tmp_path` as small files: (model, its image file, text files)."""
+    imageFile = publish(tmp_path, "vision_model.onnx", b"image half" * 100)
+    text = TextModelFiles(publish(tmp_path, "text_model.onnx", b"text half" * 300),
+                          publish(tmp_path, "vocab.json", b"{}"),
+                          publish(tmp_path, "merges.txt", b"#version: 0.2\n"))
+    model = dataclasses.replace(modelFiles.clipVitB32, imageFile=imageFile, text=text)
+    return model, imageFile, text
+
+
+def testDescribeItsTextHalfIsDownloadedWithTheModelWhenAskedFor(qtbot, embedder,
+                                                                 tmp_path) -> None:
+    model, imageFile, text = modelWithText(tmp_path)
+    makePicture(tmp_path / "pictures" / "a.png", "#ff0000")
+    indexer = ImageIndexer(model, makeEmbedder=lambda: embedder)
+    downloads: list[IndexProgress] = []
+    indexer.progressed.connect(
+        lambda progress: progress.phase == IndexPhase.downloading and downloads.append(progress))
+
+    assert indexer.missingFiles(withText=True) == [imageFile, *text.files()]
+    with qtbot.waitSignal(indexer.finished, timeout=10000) as ended:
+        indexer.describe(folderOf(tmp_path / "pictures"), withText=True)
+
+    assert indexer.isInstalled() and indexer.isTextInstalled()
+    total = sum(file.size for file in (imageFile, *text.files()))
+    assert downloads[-1].done == downloads[-1].total == total  # one bar for all the files
+    assert ended.args[0].describedNow == 1
+    indexer.shutDown(5000)
+
+
+def testOnlyTheTextHalfIsDownloadedWhenTheModelIsHere(qtbot, embedder, monkeypatch,
+                                                      tmp_path) -> None:
+    model, imageFile, text = modelWithText(tmp_path)
+    monkeypatch.setattr(modelFiles, "isInstalled", lambda model: True)
+    indexer = ImageIndexer(model, makeEmbedder=lambda: embedder)
+
+    assert indexer.missingFiles(withText=False) == []
+    assert indexer.missingFiles(withText=True) == list(text.files())
+    with qtbot.waitSignal(indexer.finished, timeout=10000):
+        indexer.describe(folderOf(tmp_path / "pictures"), withText=True)
+
+    assert indexer.isTextInstalled()
+    assert not modelFiles.filePath(model, imageFile).exists()
     indexer.shutDown(5000)
 
 

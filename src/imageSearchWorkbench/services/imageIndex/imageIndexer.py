@@ -2,7 +2,8 @@
 
 `describe(folder)` downloads the model first if it is not here yet - the
 interface asks the user before calling it - then describes the images in
-those folders. One run at a time; it goes on while the user does other
+those folders. With `withText`, for Describe It, the model's text half is
+downloaded too, if missing. One run at a time; it goes on while the user does other
 things, and ends cleanly when the app closes. `countCoverage(folder)` says
 how many of the images in some folders are described already.
 
@@ -19,7 +20,12 @@ from pathlib import Path
 from PySide6.QtCore import QObject, Signal
 
 from imageSearchWorkbench import appConfig
-from imageSearchWorkbench.models.imageIndex import ImageModel, IndexPhase, IndexProgress
+from imageSearchWorkbench.models.imageIndex import (
+    ImageModel,
+    IndexPhase,
+    IndexProgress,
+    ModelFile,
+)
 from imageSearchWorkbench.models.searchParameters import FolderCriteria
 from imageSearchWorkbench.services.imageIndex import modelFiles
 from imageSearchWorkbench.services.imageIndex.embeddingModel import (
@@ -67,6 +73,13 @@ class ImageIndexer(QObject):
     def isInstalled(self) -> bool:
         return modelFiles.isInstalled(self.model)
 
+    def isTextInstalled(self) -> bool:
+        return modelFiles.isTextInstalled(self.model)
+
+    def missingFiles(self, withText: bool) -> list[ModelFile]:
+        """The files a run would download first; the text half's only `withText`."""
+        return modelFiles.missingFiles(self.model, withText)
+
     def isBusy(self) -> bool:
         return self.runWorker is not None
 
@@ -92,18 +105,22 @@ class ImageIndexer(QObject):
 
     # ---------------------------------------------------------------- runs --
 
-    def describe(self, folder: FolderCriteria) -> None:
-        """Describe the images in these folders, downloading the model first if need be."""
+    def describe(self, folder: FolderCriteria, withText: bool = False) -> None:
+        """Describe the images in these folders, downloading the model first if need be.
+
+        `withText`: Describe It is chosen, so its text half is downloaded too if missing.
+        """
         if self.isBusy():
             return
         self.folder = dataclasses.replace(folder, folders=list(folder.folders))
-        if self.isInstalled():
-            self.startDescribing()
+        missing = self.missingFiles(withText)
+        if missing:
+            self.startDownloading(missing)
         else:
-            self.startDownloading()
+            self.startDescribing()
 
-    def startDownloading(self) -> None:
-        worker = DownloadWorker(self.model, parent=self)
+    def startDownloading(self, files: list[ModelFile]) -> None:
+        worker = DownloadWorker(self.model, files, parent=self)
         worker.progressed.connect(self.onProgress)
         worker.failed.connect(self.onDownloadFailed)
         worker.finished.connect(self.onDownloadFinished)

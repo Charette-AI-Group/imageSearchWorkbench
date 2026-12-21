@@ -17,8 +17,6 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import Path
 
-from imageSearchWorkbench import appConfig
-
 defaultExtensions: tuple[str, ...] = (
     "jpg", "jpeg", "png", "tif", "tiff", "bmp", "gif", "webp", "heic",
 )
@@ -77,11 +75,10 @@ class SimilarityCriteria:
 
 @dataclass
 class TextSearchCriteria:
-    """The options of Describe It."""
+    """The options of Describe It, which reads the description with the image index's model."""
 
     query: str = ""
-    modelName: str = field(default_factory=lambda: appConfig.textSearchModels[0])
-    maxResults: int = 50
+    maxResults: int = 50  # the best matches listed
 
 
 @dataclass

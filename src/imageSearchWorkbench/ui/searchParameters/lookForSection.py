@@ -158,7 +158,9 @@ class LookForSection(SearchSection):
 
     def showIndexBarIfNeeded(self) -> None:
         method = SimilarityMethod(self.similarityPanel.methodCombo.currentData())
-        self.indexBar.setWanted(needsImageIndex(self.kind(), method))
+        kind = self.kind()
+        self.indexBar.setWanted(needsImageIndex(kind, method),
+                                withText=kind == SearchKind.description)
 
     def loadFrom(self, parameters: SearchParameters) -> None:
         self.nameBox.setText(parameters.fileNameText)

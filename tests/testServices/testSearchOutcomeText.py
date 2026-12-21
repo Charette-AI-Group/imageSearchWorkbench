@@ -6,6 +6,7 @@ from pathlib import Path
 
 from imageSearchWorkbench.models.searchOutcome import SearchOutcome
 from imageSearchWorkbench.services.searchOutcomeText import (
+    describeHint,
     leftOutNotes,
     outcomeStatus,
     takenOffNote,
@@ -77,3 +78,47 @@ def testCopiesLeftAloneAreSaidWithThoseTakenOff() -> None:
     assert takenOffNote(1, 2, 4) == (
         "1 was taken off with folders removed from the search folders, and 2 images with "
         "no copy left in the rest were taken off too; 4 left.")
+
+
+def described(listed: int, compared: int, **fields) -> SearchOutcome:
+    images = [Path(f"{number}.jpg") for number in range(listed)]
+    return SearchOutcome(images=images, matchedCount=listed, query="a red canoe",
+                         compared=compared, **fields)
+
+
+def testDescribeItSaysHowManyOfThoseComparedAreListed() -> None:
+    outcome = described(50, 1190)
+    assert outcomeStatus(outcome) == (
+        'The 50 images that best match "a red canoe", of 1,190 compared, the best first.')
+    assert leftOutNotes(outcome) == [
+        "1,140 more images that match less well are not listed: Maximum Results, under "
+        "More Options on the Search Parameters tab, sets how many are."]
+    assert "1 more image that matches less well is not listed" in leftOutNotes(
+        described(1, 2))[0]
+
+
+def testDescribeItSaysWhenAllWereListed() -> None:
+    assert outcomeStatus(described(12, 12)) == (
+        'All 12 images compared, the best match for "a red canoe" first.')
+    assert outcomeStatus(described(1, 1)) == (
+        'Only one image could be compared with "a red canoe".')
+    assert outcomeStatus(described(1, 30)) == (
+        'The image that best matches "a red canoe", of 30 compared.')
+    assert leftOutNotes(described(12, 12)) == []
+
+
+def testDescribeItWithNothingIndexedSaysSoAndHowToIndex() -> None:
+    outcome = described(0, 0, notDescribed=8)
+    assert outcomeStatus(outcome) == 'No indexed images to compare with "a red canoe".'
+    assert leftOutNotes(outcome) == [
+        "8 images not compared, as not indexed yet: Index Images, on the Search Parameters "
+        "tab, indexes them."]
+
+
+def testDescribeItsListMaySpanPages() -> None:
+    assert outcomeStatus(described(1000, 5000)).endswith(
+        "the best first. Shown in pages of 500.")
+
+
+def testDescribeItsHintSaysTheLastMayNotShowIt() -> None:
+    assert "Maximum Results" in describeHint and "may not show it at all" in describeHint

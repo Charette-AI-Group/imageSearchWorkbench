@@ -24,6 +24,18 @@ class ModelFile:
 
 
 @dataclass(frozen=True)
+class TextModelFiles:
+    """The model's text half, for Describe It: words in, a vector in the pictures' space."""
+
+    model: ModelFile
+    vocabulary: ModelFile  # the tokenizer's pieces and their ids
+    merges: ModelFile  # the tokenizer's merges, in order
+
+    def files(self) -> tuple[ModelFile, ...]:
+        return (self.model, self.vocabulary, self.merges)
+
+
+@dataclass(frozen=True)
 class ImageModel:
     """A model that turns a picture into a vector, and how pictures are prepared for it."""
 
@@ -34,6 +46,7 @@ class ImageModel:
     inputSize: int  # px, the square it takes
     mean: tuple[float, float, float]  # per RGB channel, after scaling to 0..1
     std: tuple[float, float, float]
+    text: TextModelFiles | None = None  # fetched only once Describe It needs it
 
 
 @dataclass(frozen=True)

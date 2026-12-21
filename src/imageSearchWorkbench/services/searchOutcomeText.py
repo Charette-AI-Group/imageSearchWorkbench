@@ -10,6 +10,8 @@ openHint = ("Double-click an image to open it in your default viewer. "
             "To rename one, click the name of the selected image, or press F2.")
 groupsHint = ("Each group is a picture and its copies, one after the other; every other "
               "group is shaded.")
+describeHint = ("The list is as long as Maximum Results asks, whatever the images show, so "
+                "the last ones may not show it at all.")
 notRunText = "The search could not run."
 
 
@@ -29,6 +31,8 @@ def outcomeStatus(outcome: SearchOutcome, shown: int | None = None) -> str:
     """The search's result in a sentence; `shown` is how many are listed now, if fewer."""
     if outcome.failure:
         return notRunText
+    if outcome.query:
+        return withPages(describedStatus(outcome), outcome, shown)
     if outcome.reference is not None:
         like = f"at least {outcome.thresholdPercent} % like {outcome.reference.name}"
         if not outcome.matchedCount:
@@ -56,6 +60,22 @@ def outcomeStatus(outcome: SearchOutcome, shown: int | None = None) -> str:
     return withPages(found, outcome, shown)
 
 
+def describedStatus(outcome: SearchOutcome) -> str:
+    """Describe It: how many are listed, of how many could be compared."""
+    quoted = f'"{outcome.query}"'
+    listed, compared = len(outcome.images), outcome.compared
+    if not listed:
+        return f"No indexed images to compare with {quoted}."
+    if compared == 1:
+        return f"Only one image could be compared with {quoted}."
+    if listed == compared:
+        return f"All {compared:,} images compared, the best match for {quoted} first."
+    if listed == 1:
+        return f"The image that best matches {quoted}, of {compared:,} compared."
+    return (f"The {listed:,} images that best match {quoted}, of {compared:,} compared, "
+            "the best first.")
+
+
 def pagesPart(outcome: SearchOutcome, shown: int | None) -> str:
     """"in pages of N" when the images listed fill more than a page, else nothing."""
     shown = len(outcome.images) if shown is None else shown
@@ -69,7 +89,8 @@ def withPages(found: str, outcome: SearchOutcome, shown: int | None) -> str:
 
 
 def leftOutNotes(outcome: SearchOutcome) -> list[str]:
-    """Duplicates and Like an Image: the images not compared or not listed, and why."""
+    """Duplicates, Like an Image and Describe It: the images not compared or not listed,
+    and why."""
     notes: list[str] = []
     if outcome.referenceInFolders:
         notes.append(f"{outcome.reference.name} itself is in the search folders, so it is "
@@ -77,6 +98,8 @@ def leftOutNotes(outcome: SearchOutcome) -> list[str]:
     if outcome.reference is not None and outcome.truncated:
         notes.append(maxResultsNote(outcome.matchedCount - len(outcome.images),
                                     outcome.thresholdPercent))
+    if outcome.query and 0 < len(outcome.images) < outcome.compared:
+        notes.append(lessWellNote(outcome.compared - len(outcome.images)))
     if outcome.notDescribed:
         notes.append(f"{plural(outcome.notDescribed, 'image')} not compared, as not "
                      "indexed yet: Index Images, on the Search Parameters tab, "
@@ -94,6 +117,13 @@ def maxResultsNote(notListed: int, percent: int) -> str:
     return (f"{plural(notListed, 'more image')} at least {percent} % alike {verb} not "
             "listed: Maximum Results, under More Options on the Search Parameters tab, "
             "sets how many are.")
+
+
+def lessWellNote(notListed: int) -> str:
+    """Describe It: the images compared that Maximum Results left off the list."""
+    verbs = "matches less well is" if notListed == 1 else "match less well are"
+    return (f"{plural(notListed, 'more image')} that {verbs} not listed: Maximum Results, "
+            "under More Options on the Search Parameters tab, sets how many are.")
 
 
 def takenOffNote(takenOff: int, alone: int, left: int) -> str:

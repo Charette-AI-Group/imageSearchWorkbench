@@ -12,6 +12,7 @@ from imageSearchWorkbench.models.imageIndex import (
     IndexCoverage,
     IndexPhase,
     IndexProgress,
+    ModelFile,
 )
 from imageSearchWorkbench.services.imageIndex.modelFiles import megabytes
 
@@ -42,7 +43,21 @@ def allIndexed(total: int) -> str:
             else f"All {total:,} images in the search folders are indexed.")
 
 
-def describeCoverage(coverage: IndexCoverage, model: ImageModel, installed: bool) -> str:
+def describeCoverage(coverage: IndexCoverage, model: ImageModel, installed: bool,
+                     textMissing: list[ModelFile] | None = None) -> str:
+    """How much is indexed, and what Index Images will download first.
+
+    `textMissing`: the text half's files not here yet, when Describe It is chosen.
+    """
+    text = imagesCoverage(coverage, model, installed)
+    if textMissing:
+        text += (f" Describe It also needs the AI model's text half "
+                 f"({megabytes(sum(file.size for file in textMissing))}): Index Images "
+                 "downloads it first.")
+    return text
+
+
+def imagesCoverage(coverage: IndexCoverage, model: ImageModel, installed: bool) -> str:
     total, described = coverage.total, coverage.described
     if total == 0:
         return "No images in the search folders to index."
@@ -101,11 +116,22 @@ def describeModelError(error: Exception, model: ImageModel) -> str:
             "Images to download it again.")
 
 
-def downloadQuestion(model: ImageModel) -> str:
-    return (f"Indexing images needs an AI model, {model.name}, that is not on this "
-            f"computer yet.\n\nDownload it now? It is {megabytes(model.imageFile.size)}, from "
-            f"{model.source}, and is downloaded once. From then on it runs on this computer: "
-            "your images are never sent anywhere.")
+def downloadQuestion(model: ImageModel, files: list[ModelFile] | None = None) -> str:
+    """Asked before a run downloads `files` (the image half's, by default)."""
+    files = [model.imageFile] if files is None else files
+    size = megabytes(sum(file.size for file in files))
+    if model.imageFile not in files:
+        need = (f"Describe It needs the text half of the AI model, {model.name}, which is "
+                "not on this computer yet")
+    elif len(files) > 1:
+        need = (f"Indexing images needs an AI model, {model.name}, that is not on this "
+                "computer yet, and Describe It needs its text half too")
+    else:
+        need = (f"Indexing images needs an AI model, {model.name}, that is not on this "
+                "computer yet")
+    return (f"{need}.\n\nDownload it now? It is {size}, from {model.source}, and is "
+            "downloaded once. From then on it runs on this computer: your images, and what "
+            "you search for, are never sent anywhere.")
 
 
 def describeStoreError(error: Exception, databasePath: object) -> str:

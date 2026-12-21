@@ -101,11 +101,9 @@ def testCriteriaThatCannotBeAppliedYetAreListed(tmp_path) -> None:
 
     parameters.filters.filterByDate = True
     parameters.filters.cameraMake = "Canon"
-    parameters.kind = SearchKind.description
+    parameters.kind = SearchKind.description  # applied now: not listed
 
-    assert search.findImages(parameters).notApplied == [
-        "Describe It", "Date Taken (EXIF)", "Camera Make",
-    ]
+    assert search.findImages(parameters).notApplied == ["Date Taken (EXIF)", "Camera Make"]
 
 
 def testOnlyKindsStillBeingDevelopedAreListedAsNotAppliedYet(tmp_path) -> None:

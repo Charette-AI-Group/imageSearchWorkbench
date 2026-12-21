@@ -5,10 +5,15 @@ from __future__ import annotations
 import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QFontInfo, QPalette
-from PySide6.QtWidgets import QFrame
+from PySide6.QtWidgets import QComboBox, QFrame, QLabel
 
-from imageSearchWorkbench.models.searchParameters import SearchKind, SearchParameters
+from imageSearchWorkbench.models.searchParameters import (
+    SearchKind,
+    SearchParameters,
+    TextSearchCriteria,
+)
 from imageSearchWorkbench.services.fileNamePatternService import fileNameMatches
+from imageSearchWorkbench.ui.searchParameters import lookForSection
 from imageSearchWorkbench.ui.searchParameters.fileNameBox import nameSymbols
 from imageSearchWorkbench.ui.searchParameters.lookForSection import LookForSection
 
@@ -202,11 +207,20 @@ def testOnlyTheChosenKindsOptionsAreShown(section) -> None:
     assert section.descriptionPanel.isVisible() and not panel.isVisible()
 
 
-def testKindsStillBeingDevelopedSaySo(section) -> None:
-    badges = {kind: card.badgeLabel.isVisible() for kind, card in section.cards.items()}
+def testEveryKindOfSearchWorksNow(section) -> None:
+    assert not any(card.badgeLabel.isVisible() for card in section.cards.values())
+
+
+def testAKindStillBeingDevelopedSaysSo(qtbot, monkeypatch) -> None:
+    monkeypatch.setattr(lookForSection, "comingSoon", {SearchKind.description})
+    made = LookForSection()
+    qtbot.addWidget(made)
+    made.show()
+
+    badges = {kind: card.badgeLabel.isVisible() for kind, card in made.cards.items()}
     assert badges == {SearchKind.duplicates: False, SearchKind.similarTo: False,
                       SearchKind.description: True}
-    assert section.cards[SearchKind.description].badgeLabel.text() == "Coming Soon"
+    assert made.cards[SearchKind.description].badgeLabel.text() == "Coming Soon"
 
 
 def testUsingAPictureMakesTheSearchLikeAnImage(qtbot, section, tmp_path) -> None:
@@ -296,3 +310,25 @@ def testDetailsEndsTheSymbolsAndAsksForTheirSectionOfTheManual(qtbot, section) -
     with qtbot.waitSignal(box.manualRequested) as asked:
         box.detailsLink.linkActivated.emit("#file-name-contains")
     assert asked.args == ["file-name-contains"]
+
+
+def testDescribeItTellsTheIndexBoxItNeedsTheTextHalfToo(section) -> None:
+    turnOn(section)
+    section.cards[SearchKind.description].click()
+    assert section.indexBar.wanted and section.indexBar.withText
+
+    section.cards[SearchKind.duplicates].click()
+    assert not section.indexBar.withText
+
+
+def testDescribeItsOnlyOptionIsMaximumResults(section) -> None:
+    panel = section.descriptionPanel
+    assert not panel.findChildren(QComboBox)  # the index's own model: no choice to make
+    assert "in English" in panel.findChild(QLabel).text()
+    criteria = TextSearchCriteria(query="a red canoe", maxResults=12)
+
+    panel.loadFrom(criteria)
+    read = TextSearchCriteria()
+    panel.applyTo(read)
+
+    assert read == criteria and panel.maxResultsSpin.value() == 12

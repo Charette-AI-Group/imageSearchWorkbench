@@ -14,7 +14,6 @@ import re
 from pathlib import Path
 from typing import Any
 
-from imageSearchWorkbench import appConfig
 from imageSearchWorkbench.models.searchParameters import (
     DateSource,
     FilterCriteria,
@@ -156,15 +155,13 @@ def describeKind(parameters: SearchParameters) -> str:
                     f"{'image' if similarity.maxResults == 1 else 'images'}")
         case SearchKind.description:
             text = parameters.textSearch
-            return (f"Described as \"{text.query.strip()}\" using {modelNameOf(text)}, "
-                    f"best {text.maxResults} matches")
+            return (f"Images showing \"{text.query.strip()}\", the best "
+                    f"{matchesText(text.maxResults)}")
     return ""
 
 
-def modelNameOf(text: TextSearchCriteria) -> str:
-    if text.modelName in appConfig.textSearchModels:
-        return text.modelName
-    return appConfig.textSearchModels[0]
+def matchesText(count: int) -> str:
+    return "match" if count == 1 else f"{count:,} matches"
 
 
 # ------------------------------------------------------------ persistence --

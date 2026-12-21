@@ -115,9 +115,10 @@ in the palette's highlight colour, and opens into its page.
   background and reports a refusal in a dialog.
 
 `imageSearchService` applies the folders, file types, File Name Contains and the
-file-modified date today, and Duplicates and Like an Image go on from the images those keep
-(see Duplicates and Like an Image below); Describe It is not applied yet (`kindsNotAppliedYet`,
-which also puts Coming Soon on its card). File Name Contains takes `*`, `?` and `;` alternatives;
+file-modified date today, and Duplicates, Like an Image and Describe It go on from the images
+those keep (see their sections below). A kind of search still being built goes in
+`kindsNotAppliedYet`, which also puts Coming Soon on its card; none is there today. File Name
+Contains takes `*`, `?` and `;` alternatives;
 `fileNamePatternService` turns them into regular expressions, everything else literal. Criteria it cannot apply yet are listed in
 `notAppliedYet`; take a criterion off that list when its engine lands.
 
@@ -133,7 +134,8 @@ looking for where to type a description, when the vectors hold no words.
 - **The model** is OpenAI's CLIP ViT-B/32 (MIT licence), the image half, as exported to
   ONNX by `Xenova/clip-vit-base-patch32` on Hugging Face. It is not shipped: the first
   **Index Images** asks, then downloads it (352 MB) to `%LOCALAPPDATA%\Image Search
-  Workbench\models\`. `modelFiles.py` pins one revision of the file by its commit and
+  Workbench\models\`. Its text half, for Describe It, is fetched the same way, only once
+  Index Images is pressed with Describe It chosen (see Describe It below). `modelFiles.py` pins one revision of the file by its commit and
   checks the download's size and SHA-256 before putting it in place. `onnxruntime` runs it on
   the CPU, on up to 8 cores (`appConfig.indexThreads`): measured on 32 cores, it describes
   about 5 images a second at 8 threads and gains almost nothing from more. The model is
@@ -157,7 +159,8 @@ looking for where to type a description, when the vectors hold no words.
 Tests never download the model: `tests/indexFixtures.py::ColourEmbedder` stands in for
 it, describing a picture by its colour, and `conftest.py` points the models and index
 folders into the test's temporary folder. `tests/testServices/testRealModel.py` runs the
-real model where the app has downloaded it, and is skipped elsewhere.
+real model where the app has downloaded it, and is skipped elsewhere;
+`testRealTextModel.py` does the same for the text half.
 
 ## Duplicates
 
@@ -219,6 +222,36 @@ Like an Image (`services/droppedFiles.pictureAmong` takes exactly one file of a 
 and **Find Copies of This Image** on the strip's right-click menu, which `MainWindow` hands to
 `SearchParametersView.findCopiesOf`: Like an Image for that image, the slider raised to the
 default 90 % if lower, searched at once.
+
+## Describe It
+
+`SearchWorker` runs `services/describeIt/describeItSearch.py` for a Describe It search. It
+reads the description with the text half of the image index's own model - the only one whose
+vectors can be compared with the index's - and scores each image the rest of the search keeps
+(`matchingStamps`) by its best part, the whole picture or a tile
+(`IndexStore.bestPartScores`, one row at a time), so an object filling a corner counts. The
+first `TextSearchCriteria.maxResults` (**Maximum Results**, 50 by default) are listed, the
+best first, with no threshold and no caption: CLIP's text-to-picture cosines sit between
+about 0.15 and 0.32, too close to set a cut-off people could use. Images not described are
+counted in `notDescribed`; a missing text half or one that cannot start sets `failure`.
+
+- **The text half** is `onnx/text_model.onnx` of the same pinned revision (254 MB),
+  `input_ids` in, `text_embeds` out (`embeddingModel.OnnxTextEmbedder`). The 64 MB quantized
+  export was tried on 1,190 family photos and 20 descriptions: it agreed with the full one
+  on the best match for only 10, so the full one is used. `ImageModel.text` lists its three
+  files; `modelFiles.missingFiles(model, withText)` says what a run still has to download, and
+  `DownloadWorker` fetches them one after the other on one progress bar. The Image Index box
+  is told when Describe It is chosen (`ImageIndexBar.setWanted(..., withText=True)`) and then
+  mentions the text half and asks for it.
+- **The tokenizer** (`services/imageIndex/clipTokenizer.py`) is CLIP's byte-pair encoding in
+  plain Python, from the `vocab.json` and `merges.txt` downloaded with the model, so the app
+  needs no tokenizer package. Python's `re` lacks `\p{L}`; `[^\W\d_]` stands in. Text is
+  framed by the start and end tokens and cut at 77; it is not padded, as the model reads up to
+  the end token.
+- **English only**: CLIP learned from English captions, which the panel and the manual say.
+- **Tests** stand a word-to-direction embedder in for the text half
+  (`tests/testServices/testDescribeItSearch.py`), and check the tokenizer on a hand-made
+  vocabulary (`testClipTokenizer.py`).
 
 ## Splash screen
 

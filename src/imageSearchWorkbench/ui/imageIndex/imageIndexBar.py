@@ -5,9 +5,11 @@ says how many images in the search folders are indexed, and Index Images
 indexes the others - downloading the AI model first, once the user agrees.
 The index holds numbers, not words, so the box says "index" where the code
 says "describe": a picture's vectors are its description (indexStore).
-The run goes on in the background, here with its progress and Stop; stopped,
-the next run carries on where it stopped. A run in progress stays shown even
-when another kind of search is chosen, so it can be followed and stopped.
+While Describe It is chosen, the box also says whether the model's text half
+is here, and Index Images downloads it too. The run goes on in the
+background, here with its progress and Stop; stopped, the next run carries
+on where it stopped. A run in progress stays shown even when another kind of
+search is chosen, so it can be followed and stopped.
 """
 
 from __future__ import annotations
@@ -27,7 +29,12 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from imageSearchWorkbench.models.imageIndex import IndexCoverage, IndexPhase, IndexProgress
+from imageSearchWorkbench.models.imageIndex import (
+    IndexCoverage,
+    IndexPhase,
+    IndexProgress,
+    ModelFile,
+)
 from imageSearchWorkbench.models.searchParameters import FolderCriteria
 from imageSearchWorkbench.services.imageIndex import indexText
 from imageSearchWorkbench.services.imageIndex.imageIndexer import ImageIndexer
@@ -68,6 +75,8 @@ class ImageIndexBar(QFrame):
         self.indexer.failed.connect(self.onRunFailed)
         self.indexer.coverageFailed.connect(self.onCoverageFailed)
         self.wanted = False
+        self.withText = False  # Describe It is chosen: it needs the text half too
+        self.coverage: IndexCoverage | None = None  # the last counted, for countedFolder
         self.runFailed = False  # the dialog said how; the status bar need not
         self.folder = FolderCriteria()
         self.countedFolder: FolderCriteria | None = None  # what the coverage shown is for
@@ -113,9 +122,15 @@ class ImageIndexBar(QFrame):
 
     # ------------------------------------------------------------- showing --
 
-    def setWanted(self, wanted: bool) -> None:
-        """Whether the chosen search needs the images indexed; a run shows regardless."""
+    def setWanted(self, wanted: bool, withText: bool = False) -> None:
+        """Whether the chosen search needs the images indexed; a run shows regardless.
+
+        `withText`: it is Describe It, which needs the model's text half too.
+        """
         self.wanted = wanted
+        if withText != self.withText:
+            self.withText = withText
+            self.showCoverage()
         self.updateVisibility()
 
     def updateVisibility(self) -> None:
@@ -134,6 +149,7 @@ class ImageIndexBar(QFrame):
 
     def countCoverage(self) -> None:
         self.countedFolder = dataclasses.replace(self.folder, folders=list(self.folder.folders))
+        self.coverage = None
         if not self.folder.folders:
             self.coverageLabel.setText(chooseFolderFirst)
             setTone(self.coverageLabel, "muted")
@@ -144,8 +160,17 @@ class ImageIndexBar(QFrame):
         self.indexer.countCoverage(self.countedFolder)
 
     def onCoverageCounted(self, coverage: IndexCoverage) -> None:
+        self.coverage = coverage
+        self.showCoverage()
+
+    def showCoverage(self) -> None:
+        """Say the last count, and what Index Images would download; nothing while counting."""
+        if self.coverage is None:
+            return
+        textMissing = [file for file in self.indexer.missingFiles(self.withText)
+                       if file != self.indexer.model.imageFile]
         self.coverageLabel.setText(indexText.describeCoverage(
-            coverage, self.indexer.model, self.indexer.isInstalled()))
+            self.coverage, self.indexer.model, self.indexer.isInstalled(), textMissing))
         setTone(self.coverageLabel, "normal")
 
     def onCoverageFailed(self, title: str, message: str) -> None:
@@ -174,15 +199,16 @@ class ImageIndexBar(QFrame):
         if not self.folder.folders:
             self.statusMessage.emit(chooseFolderFirst)
             return
-        if not self.indexer.isInstalled() and not self.confirmDownload():
+        missing = self.indexer.missingFiles(self.withText)
+        if missing and not self.confirmDownload(missing):
             return
         self.runFailed = False
         self.showRunning()
-        self.indexer.describe(self.folder)
+        self.indexer.describe(self.folder, self.withText)
 
-    def confirmDownload(self) -> bool:
+    def confirmDownload(self, files: list[ModelFile]) -> bool:
         box = QMessageBox(QMessageBox.Icon.Question, downloadTitle,
-                          indexText.downloadQuestion(self.indexer.model), parent=self)
+                          indexText.downloadQuestion(self.indexer.model, files), parent=self)
         download = box.addButton("Download", QMessageBox.ButtonRole.AcceptRole)
         box.addButton(QMessageBox.StandardButton.Cancel)
         box.setDefaultButton(download)

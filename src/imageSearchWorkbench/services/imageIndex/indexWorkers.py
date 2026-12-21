@@ -1,11 +1,13 @@
 """The image index's slow work, each on a thread of its own.
 
 CoverageWorker counts how many images in the search folders are described.
-DownloadWorker fetches the model. IndexWorker describes every image not yet
-described, saving as it goes; stopped, it keeps what it did, and the next run
-starts where it stopped - an image is skipped once described, until its file
-changes. A picture that cannot be read is noted and passed over; a model that
-cannot run ends the run, since it would fail on every image alike.
+DownloadWorker fetches the model's files: its image half, its text half, or
+both, one after the other, its progress counting all of them. IndexWorker
+describes every image not yet described, saving as it goes; stopped, it keeps
+what it did, and the next run starts where it stopped - an image is skipped
+once described, until its file changes. A picture that cannot be read is
+noted and passed over; a model that cannot run ends the run, since it would
+fail on every image alike.
 """
 
 from __future__ import annotations
@@ -25,6 +27,7 @@ from imageSearchWorkbench.models.imageIndex import (
     ImageModel,
     IndexPhase,
     IndexProgress,
+    ModelFile,
 )
 from imageSearchWorkbench.models.searchParameters import FolderCriteria
 from imageSearchWorkbench.services.imageIndex.embeddingModel import ImageEmbedder
@@ -42,7 +45,7 @@ from imageSearchWorkbench.services.imageIndex.indexText import (
 from imageSearchWorkbench.services.imageIndex.modelFiles import (
     ModelDownloadError,
     downloadFile,
-    modelFilePath,
+    filePath,
 )
 from imageSearchWorkbench.services.imageIndex.tiles import tileBoxes
 from imageSearchWorkbench.services.searchWorkers import StoppableWorker
@@ -90,16 +93,25 @@ class DownloadWorker(StoppableWorker):
     progressed = Signal(object)  # an IndexProgress, in bytes
     failed = Signal(str)
 
-    def __init__(self, model: ImageModel, parent: QObject | None = None) -> None:
+    def __init__(self, model: ImageModel, files: list[ModelFile],
+                 parent: QObject | None = None) -> None:
         super().__init__(parent)
         self.model = model
+        self.files = list(files)
         self.completed = False
         self.lastReport = 0.0
 
     def run(self) -> None:
+        total = sum(file.size for file in self.files)
+        before = 0  # the bytes of the files already fetched
         try:
-            self.completed = downloadFile(self.model.imageFile, modelFilePath(self.model),
-                                          self.report, self.shouldStop)
+            for file in self.files:
+                def report(done: int, _size: int, before: int = before) -> None:
+                    self.report(before + done, total)
+                if not downloadFile(file, filePath(self.model, file), report, self.shouldStop):
+                    return
+                before += file.size
+            self.completed = True
         except ModelDownloadError as error:
             self.failed.emit(str(error))
 

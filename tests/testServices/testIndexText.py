@@ -71,3 +71,21 @@ def testTheDownloadQuestionSaysWhatWhereAndThatImagesStayHere() -> None:
     question = indexText.downloadQuestion(clipVitB32)
     for part in ("CLIP ViT-B/32", "352 MB", "huggingface.co", "never sent anywhere"):
         assert part in question
+
+
+def testWithDescribeItTheCoverageSaysTheTextHalfIsStillToDownload() -> None:
+    text = list(clipVitB32.text.files())
+    line = indexText.describeCoverage(IndexCoverage(10, 10, 0), clipVitB32, True, text)
+    assert line == ("All 10 images in the search folders are indexed. Describe It also needs "
+                    "the AI model's text half (255 MB): Index Images downloads it first.")
+    assert indexText.describeCoverage(IndexCoverage(10, 10, 0), clipVitB32, True, []) == (
+        "All 10 images in the search folders are indexed.")
+
+
+def testTheDownloadQuestionSaysWhichHalvesAndTheirSize() -> None:
+    text = list(clipVitB32.text.files())
+    textOnly = indexText.downloadQuestion(clipVitB32, text)
+    assert textOnly.startswith("Describe It needs the text half of the AI model, CLIP ViT-B/32")
+    assert "255 MB" in textOnly and "what you search for, are never sent anywhere" in textOnly
+    both = indexText.downloadQuestion(clipVitB32, [clipVitB32.imageFile, *text])
+    assert "and Describe It needs its text half too" in both and "607 MB" in both
