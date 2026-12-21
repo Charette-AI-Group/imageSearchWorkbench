@@ -58,6 +58,9 @@ class MainWindow(QMainWindow):
         # Results belong to the folders searched: removing one takes its images off.
         self.searchParametersView.searchFoldersChanged.connect(
             self.searchResultsView.keepFolders)
+        # Right-click > Find Copies of This Image: a Like an Image search, run at once.
+        self.searchResultsView.findCopiesRequested.connect(
+            self.searchParametersView.findCopiesOf)
         self.setCentralWidget(self.tabWidget)
 
     def onSearchRequested(self, parameters: SearchParameters) -> None:

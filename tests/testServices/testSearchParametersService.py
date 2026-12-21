@@ -51,7 +51,8 @@ def testABackwardDateRangeIsAProblemOnlyWhenFilteringByDate(tmp_path) -> None:
 def testLikeAnImageNeedsAnImageThatExists(tmp_path) -> None:
     parameters = withFolder(tmp_path)
     parameters.kind = SearchKind.similarTo
-    assert service.problemsWith(parameters) == ["Choose the image to find images like."]
+    assert service.problemsWith(parameters) == [
+        "Choose the picture to look for, or drop it on this tab."]
 
     parameters.similarity.referenceImage = tmp_path / "missing.jpg"
     assert "does not exist" in service.problemsWith(parameters)[0]
@@ -126,7 +127,8 @@ def testDescribeListsOnlyTheCriteriaInUse(tmp_path) -> None:
 def testDescribeSaysEveryFilterSet(tmp_path) -> None:
     lines = service.describe(everythingSet(tmp_path))
     assert 'File name contains "IMG_20"' in lines
-    assert any(line.startswith("Images like") and "77% alike" in line for line in lines)
+    assert any(line.startswith("Images like") and line.endswith("77 % alike, at most 8 images")
+               for line in lines)
     assert "File Modified from 2020-02-03 to 2021-04-05" in lines
     assert 'Camera make contains "Canon"' in lines
     assert 'Camera model contains "EOS R6"' in lines
@@ -158,6 +160,15 @@ def testAnUnreadableValueFallsBackToItsDefault() -> None:
     assert loaded.kind == SearchKind.anything
     assert loaded.similarity.method == SimilarityMethod.perceptualHash
     assert loaded.similarity.thresholdPercent == 60
+
+
+def testMaximumResultsIsFiveUntilSetAndOnlyACountIsTaken() -> None:
+    assert SearchParameters().similarity.maxResults == 5
+    for unreadable in (0, -3, "12", 2.5, True, None):
+        stored = json.dumps({"similarity": {"maxResults": unreadable}})
+        assert service.fromJson(stored).similarity.maxResults == 5, unreadable
+    stored = json.dumps({"similarity": {"maxResults": 40}})
+    assert service.fromJson(stored).similarity.maxResults == 40
 
 
 def testACorruptSaveGivesTheDefaults() -> None:
@@ -235,5 +246,6 @@ def testOnlySearchesComparingWhatImagesShowNeedThemDescribed() -> None:
     assert not needsImageIndex(SearchKind.anything, byAi)
     assert not needsImageIndex(SearchKind.duplicates, byHash)
     assert needsImageIndex(SearchKind.duplicates, byAi)
-    assert needsImageIndex(SearchKind.similarTo, byHash)
+    assert not needsImageIndex(SearchKind.similarTo, byHash)
+    assert needsImageIndex(SearchKind.similarTo, byAi)
     assert needsImageIndex(SearchKind.description, byHash)

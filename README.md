@@ -113,15 +113,15 @@ in the palette's highlight colour, and opens into its page.
   background and reports a refusal in a dialog.
 
 `imageSearchService` applies the folders, file types, File Name Contains and the
-file-modified date today, and Duplicates goes on from the images those keep (see Duplicates
-below); Like an Image and Describe It are not applied yet (`kindsNotAppliedYet`, which also
-puts Coming Soon on their cards). File Name Contains takes `*`, `?` and `;` alternatives;
+file-modified date today, and Duplicates and Like an Image go on from the images those keep
+(see Duplicates and Like an Image below); Describe It is not applied yet (`kindsNotAppliedYet`,
+which also puts Coming Soon on its card). File Name Contains takes `*`, `?` and `;` alternatives;
 `fileNamePatternService` turns them into regular expressions, everything else literal. Criteria it cannot apply yet are listed in
 `notAppliedYet`; take a criterion off that list when its engine lands.
 
 ## Image index
 
-Like an Image, Describe It and Duplicates by AI compare what images show. For that, every
+Describe It, and Duplicates and Like an Image by AI, compare what images show. For that, every
 image is described once, in the background, and the description kept
 (`services/imageIndex/`, shown by `ui/imageIndex/imageIndexBar.py` in step 2):
 
@@ -188,6 +188,32 @@ every other group (`shadedRole`), counts by group in the status bar, and when fo
 removed keeps groups whole with `keepGroups` (an image left with no copy goes too). Its result
 wording is in `services/searchOutcomeText.py`. While hashes are read, `searchProgress` puts
 the count in the summary and status bar.
+
+## Like an Image
+
+`SearchWorker` runs `services/duplicates/likeImageSearch.py` for a Like an Image search: one
+picture, anywhere, against the images the rest of the search keeps, with Duplicates' parts
+(`matchingStamps`, the kept hashes, `describedVectors`). `duplicateGroups.alikeByHash` and
+`alikeByVector` give each image a whole percentage on the grouping's own scale, so 90 % here
+is 90 % there; the images at least as alike as the slider are listed most alike first, with
+`SearchOutcome.alike` beside them, which `SearchResultsView` writes before each name. Only the
+first `SimilarityCriteria.maxResults` are listed (**Maximum Results** under More Options, 5 by
+default, saved with the rest of the form); `matchedCount` still counts them all, so the summary
+and `leftOutNotes` say how many more there were. The
+picture's own file is left out (`os.path.samefile`, asked only of files of its name), and
+`referenceInFolders` says so in the summary.
+
+By AI, the picture's vector is the index's if it is described there, and otherwise the model
+describes the whole picture on the search thread, as `IndexWorker` would (`makeEmbedder` lets
+the tests stand a fixed vector in for the model). A picture that cannot be read, or the model
+not downloaded, sets `SearchOutcome.failure`, which the results tab shows in a dialog.
+
+Three ways in: **Choose Image...**; a picture dropped from File Explorer, on the box
+(`ui/widgets/imagePathEdit.py`) or anywhere on the Search Parameters tab, which switches to
+Like an Image (`services/droppedFiles.pictureAmong` takes exactly one file of a picture type);
+and **Find Copies of This Image** on the strip's right-click menu, which `MainWindow` hands to
+`SearchParametersView.findCopiesOf`: Like an Image for that image, the slider raised to the
+default 90 % if lower, searched at once.
 
 ## Splash screen
 

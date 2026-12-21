@@ -18,12 +18,24 @@ class SearchOutcome:
     unreadableFolders: list[Path] = field(default_factory=list)
     stopped: bool = False
 
+    # Why the search could not run, said in a dialog; "" when it ran.
+    failure: str = ""
+
     # Duplicates only: images are listed group by group. groupOf is the group
     # of each listed image, parallel to `images` and numbered from 1 in the
     # order the groups are listed; matchedCount counts the images in groups.
     duplicates: bool = False
     groupOf: list[int] = field(default_factory=list)
-    compared: int = 0  # images compared with each other
+
+    # Like an Image only: the picture looked for, and how alike to it each
+    # listed image is, in percent, parallel to `images`, the most alike first.
+    reference: Path | None = None
+    alike: list[int] = field(default_factory=list)
+    thresholdPercent: int = 0  # how alike they had to be
+    referenceInFolders: bool = False  # the picture itself was among them, and left out
+
+    # Duplicates and Like an Image: the images compared, and those left out.
+    compared: int = 0
     notDescribed: int = 0  # by AI: left out, as not described yet
     unreadableImages: int = 0  # left out, as they cannot be read as pictures
 

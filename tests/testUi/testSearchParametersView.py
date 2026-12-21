@@ -5,8 +5,10 @@ from __future__ import annotations
 import datetime
 
 from parametersViewHelpers import makeView, shutDownViews  # noqa: F401 - a fixture
-from PySide6.QtWidgets import QLabel
-from searchFixtures import everythingSet, makeImages
+from PySide6.QtCore import QMimeData, QPointF, Qt, QUrl
+from PySide6.QtGui import QDragEnterEvent, QDropEvent
+from PySide6.QtWidgets import QApplication, QLabel, QWidget
+from searchFixtures import everythingSet, makeImages, makePicture
 
 from imageSearchWorkbench.models.searchParameters import (
     SearchKind,
@@ -331,3 +333,69 @@ def testShowingSavedFoldersIsNotAChange(qtbot, tmp_path) -> None:
     view.loadParameters(parameters)
 
     assert said == []
+
+
+def drop(widget: QWidget, *paths) -> bool:
+    """Drag `paths` from File Explorer onto `widget` and let go; whether it was taken."""
+    data = QMimeData()
+    data.setUrls([QUrl.fromLocalFile(str(path)) for path in paths])
+    action, button = Qt.DropAction.CopyAction, Qt.MouseButton.LeftButton
+    modifiers = Qt.KeyboardModifier.NoModifier
+    enter = QDragEnterEvent(QPointF(5, 5), action, data, button, modifiers)
+    QApplication.sendEvent(widget, enter)
+    if not enter.isAccepted():
+        return False
+    dropped = QDropEvent(QPointF(5, 5), action, data, button, modifiers)
+    QApplication.sendEvent(widget, dropped)
+    return dropped.isAccepted()
+
+
+def testAPictureDroppedOnTheTabIsLookedFor(qtbot, tmp_path) -> None:
+    picture = makePicture(tmp_path / "new" / "Beach.jpg", seed=1)
+    view = makeView(qtbot)
+    view.folderSection.addFolders([tmp_path / "photos"])
+    said = statusSpy(view)
+
+    assert drop(view, picture)
+
+    assert view.lookForSection.kind() == SearchKind.similarTo
+    assert view.parameters().similarity.referenceImage == picture
+    assert said[-1].startswith("Looks in photos") and "images most like Beach.jpg" in said[-1]
+
+
+def testAPictureDroppedOnThePictureBoxTakesItsPlace(qtbot, tmp_path) -> None:
+    picture = makePicture(tmp_path / "Beach.jpg", seed=1)
+    view = makeView(qtbot)
+    view.lookForSection.setKind(SearchKind.similarTo)
+    edit = view.lookForSection.similarityPanel.referenceEdit
+    edit.setText("C:/old.jpg")
+
+    assert drop(edit, picture)
+
+    assert edit.text() == str(picture)
+
+
+def testOnlyASinglePictureIsTaken(qtbot, tmp_path) -> None:
+    pictures = makeImages(tmp_path, "a.png", "b.png")
+    notes = tmp_path / "notes.txt"
+    notes.write_text("notes")
+    view = makeView(qtbot)
+
+    assert not drop(view, *pictures)
+    assert not drop(view, notes)
+    assert view.lookForSection.kind() == SearchKind.anything
+
+
+def testFindCopiesOfSearchesAtOnceAtLeastAsAlikeAsTheDefault(qtbot, tmp_path) -> None:
+    picture = makeImages(tmp_path, "a.png")[0]
+    view = makeView(qtbot)
+    view.folderSection.addFolders([tmp_path])
+    view.lookForSection.similarityPanel.thresholdSlider.setValue(60)
+
+    with qtbot.waitSignal(view.searchRequested) as sent:
+        view.findCopiesOf(picture)
+
+    parameters = sent.args[0]
+    assert parameters.kind == SearchKind.similarTo
+    assert parameters.similarity.referenceImage == picture
+    assert parameters.similarity.thresholdPercent == 90

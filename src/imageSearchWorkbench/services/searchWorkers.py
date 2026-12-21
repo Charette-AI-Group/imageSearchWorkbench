@@ -21,7 +21,7 @@ from PySide6.QtGui import QImage, QImageReader
 
 from imageSearchWorkbench.models.searchParameters import SearchKind, SearchParameters
 from imageSearchWorkbench.services import imageSearchService
-from imageSearchWorkbench.services.duplicates import duplicateSearch
+from imageSearchWorkbench.services.duplicates import duplicateSearch, likeImageSearch
 
 logger = logging.getLogger(__name__)
 
@@ -54,6 +54,9 @@ class SearchWorker(StoppableWorker):
         if self.parameters.kind == SearchKind.duplicates:
             outcome = duplicateSearch.findDuplicates(self.parameters, self.shouldStop,
                                                      self.searchProgress.emit)
+        elif self.parameters.kind == SearchKind.similarTo:
+            outcome = likeImageSearch.findLikeImage(self.parameters, self.shouldStop,
+                                                    self.searchProgress.emit)
         else:
             outcome = imageSearchService.findImages(self.parameters, self.shouldStop)
         self.searchFinished.emit(outcome)

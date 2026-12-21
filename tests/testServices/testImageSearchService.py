@@ -101,10 +101,10 @@ def testCriteriaThatCannotBeAppliedYetAreListed(tmp_path) -> None:
 
     parameters.filters.filterByDate = True
     parameters.filters.cameraMake = "Canon"
-    parameters.kind = SearchKind.similarTo
+    parameters.kind = SearchKind.description
 
     assert search.findImages(parameters).notApplied == [
-        "Like an Image", "Date Taken (EXIF)", "Camera Make",
+        "Describe It", "Date Taken (EXIF)", "Camera Make",
     ]
 
 

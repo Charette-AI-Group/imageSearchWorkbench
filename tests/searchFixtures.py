@@ -6,15 +6,20 @@ import datetime
 import random
 from pathlib import Path
 
+import numpy as np
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QImage, QPainter
 
+from imageSearchWorkbench import appConfig
+from imageSearchWorkbench.models.imageIndex import FileStamp
 from imageSearchWorkbench.models.searchParameters import (
     DateSource,
     SearchKind,
     SearchParameters,
     SimilarityMethod,
 )
+from imageSearchWorkbench.services.imageIndex import modelFiles
+from imageSearchWorkbench.services.imageIndex.indexStore import IndexStore, indexPath
 
 
 def withFolder(folder: Path) -> SearchParameters:
@@ -41,6 +46,7 @@ def everythingSet(tmp_path) -> SearchParameters:
     similarity.referenceImage = tmp_path / "ref.jpg"
     similarity.method = SimilarityMethod.aiEmbedding
     similarity.thresholdPercent = 77
+    similarity.maxResults = 8
     parameters.textSearch.query = "dog"
     parameters.textSearch.modelName = "SigLIP So400m (Local)"
     parameters.textSearch.maxResults = 12
@@ -87,3 +93,29 @@ def saveCopy(source: Path, target: Path, scale: float = 1.0, quality: int = 90) 
     target.parent.mkdir(parents=True, exist_ok=True)
     assert image.save(str(target), quality=quality), target
     return target
+
+
+def describe(stamps: list[FileStamp], vectors: list[np.ndarray]) -> None:
+    """Put whole-picture vectors (and one tile each) in the image index, as if described."""
+    store = IndexStore(indexPath(appConfig.imageIndexDir, modelFiles.defaultImageModel.id))
+    for stamp, vector in zip(stamps, vectors, strict=True):
+        vector = vector / np.linalg.norm(vector)
+        tiles = np.stack([vector, np.roll(vector, 1)])
+        store.put(stamp, np.zeros((2, 4), np.float32), tiles)
+    store.close()
+
+
+def stampOf(path: Path) -> FileStamp:
+    status = path.stat()
+    return FileStamp(path, status.st_mtime, status.st_size)
+
+
+def likeSearch(folder: Path, picture: Path, percent: int = 90,
+               method: SimilarityMethod = SimilarityMethod.perceptualHash) -> SearchParameters:
+    """Like an Image for `picture`, in `folder` and its subfolders."""
+    parameters = withFolder(folder)
+    parameters.kind = SearchKind.similarTo
+    parameters.similarity.referenceImage = picture
+    parameters.similarity.thresholdPercent = percent
+    parameters.similarity.method = method
+    return parameters

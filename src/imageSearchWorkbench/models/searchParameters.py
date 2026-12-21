@@ -72,6 +72,7 @@ class SimilarityCriteria:
     referenceImage: Path | None = None
     method: SimilarityMethod = SimilarityMethod.perceptualHash
     thresholdPercent: int = 90
+    maxResults: int = 5  # Like an Image: how many of the most alike are listed
 
 
 @dataclass

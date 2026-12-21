@@ -10,6 +10,8 @@ descriptions they need: how many are done, and describing the rest.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (
     QButtonGroup,
@@ -39,8 +41,8 @@ from imageSearchWorkbench.ui.widgets.textTones import toneLabel
 comingSoonText = "Coming Soon"
 kindDescriptions = {
     SearchKind.anything: "Any picture",
-    SearchKind.duplicates: "Copies of one picture",
-    SearchKind.similarTo: "Looks like one you pick",
+    SearchKind.duplicates: "Copies among your images",
+    SearchKind.similarTo: "Copies of, or like, one you pick",
     SearchKind.description: "Matches words you type",
 }
 # Kinds a search cannot apply yet: imageSearchService.kindsNotAppliedYet.
@@ -102,6 +104,15 @@ class LookForSection(SearchSection):
     def setKind(self, kind: SearchKind) -> None:
         self.cards[kind].setChecked(True)
         self.showOptionsOf(kind)
+
+    def usePicture(self, picture: Path, atLeastPercent: int | None = None) -> None:
+        """Look for images like `picture`; at least `atLeastPercent` alike, if given."""
+        self.similarityPanel.setPicture(picture)
+        if atLeastPercent is not None:
+            self.similarityPanel.raiseTo(atLeastPercent)
+        if self.kind() != SearchKind.similarTo:
+            self.setKind(SearchKind.similarTo)
+            self.changed.emit()
 
     def onCardToggled(self, _id: int, checked: bool) -> None:
         if checked:

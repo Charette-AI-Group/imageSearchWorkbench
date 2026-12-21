@@ -32,9 +32,9 @@ from imageSearchWorkbench.services.imageIndex.imageIndexer import ImageIndexer
 from imageSearchWorkbench.ui.widgets.textTones import setTone, toneLabel
 
 barTitle = "Image Descriptions"
-barHint = ("Like an Image and Describe It compare what images show. An AI model on this "
-           "computer describes each image once; the descriptions are kept, so later only new "
-           "or changed images are described.")
+barHint = ("Describe It, and the other searches by AI Image Embeddings, compare what images "
+           "show. An AI model on this computer describes each image once; the descriptions are "
+           "kept, so later only new or changed images are described.")
 countingText = "Counting the images described..."
 notCountedText = "The images described could not be counted."
 chooseFolderFirst = "Choose a folder to search first, in step 1."

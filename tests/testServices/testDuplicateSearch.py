@@ -6,14 +6,11 @@ import os
 from pathlib import Path
 
 import numpy as np
-from searchFixtures import makePicture, saveCopy, withFolder
+from searchFixtures import describe, makePicture, saveCopy, stampOf, withFolder
 
 from imageSearchWorkbench import appConfig
-from imageSearchWorkbench.models.imageIndex import FileStamp
 from imageSearchWorkbench.models.searchParameters import SearchKind, SimilarityMethod
 from imageSearchWorkbench.services.duplicates import duplicateSearch
-from imageSearchWorkbench.services.imageIndex import modelFiles
-from imageSearchWorkbench.services.imageIndex.indexStore import IndexStore, indexPath
 
 
 def picturesWithCopies(folder: Path) -> dict[str, Path]:
@@ -105,21 +102,6 @@ def testProgressIsReportedAndStoppingEndsTheSearch(qapp, tmp_path) -> None:
     assert "Reading images: 6 of 6" in news
     assert news[-1] == "Comparing 6 images..."
     assert duplicateSearch.findDuplicates(duplicatesIn(tmp_path), lambda: True).stopped
-
-
-def describe(stamps: list[FileStamp], vectors: list[np.ndarray]) -> None:
-    """Put whole-picture vectors (and one tile each) in the image index, as if described."""
-    store = IndexStore(indexPath(appConfig.imageIndexDir, modelFiles.defaultImageModel.id))
-    for stamp, vector in zip(stamps, vectors):
-        vector = vector / np.linalg.norm(vector)
-        tiles = np.stack([vector, np.roll(vector, 1)])
-        store.put(stamp, np.zeros((2, 4), np.float32), tiles)
-    store.close()
-
-
-def stampOf(path: Path) -> FileStamp:
-    status = path.stat()
-    return FileStamp(path, status.st_mtime, status.st_size)
 
 
 def testByAiTheImageIndexIsComparedAndTheUndescribedAreCounted(qapp, tmp_path) -> None:

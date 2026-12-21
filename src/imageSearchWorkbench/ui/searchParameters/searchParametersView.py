@@ -12,6 +12,11 @@ worked out off the interface thread by NameCounter, once changes pause. When
 the number arrives, the sentence is said again only if it is still the last
 thing this tab said, so it never covers a folder warning or other news.
 
+A picture dropped on the tab from File Explorer becomes the picture Like an
+Image looks for (droppedPicture). Find Copies of This Image, on the Search
+Results tab, comes here as findCopiesOf: the same, at least as alike as the
+default, and searched at once.
+
 To add a search option, put its control in the step it belongs to; to add a
 step, write a SearchSection and add it to `buildSections` - the tab loads,
 reads and resets every section the same way.
@@ -26,7 +31,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from PySide6.QtCore import QTimer, Signal
-from PySide6.QtGui import QShowEvent
+from PySide6.QtGui import QDragEnterEvent, QDragMoveEvent, QDropEvent, QShowEvent
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QPushButton,
@@ -36,7 +41,7 @@ from PySide6.QtWidgets import (
 )
 
 from imageSearchWorkbench import appConfig
-from imageSearchWorkbench.models.searchParameters import SearchParameters
+from imageSearchWorkbench.models.searchParameters import SearchParameters, SimilarityCriteria
 from imageSearchWorkbench.services import (
     folderCheckService,
     recentNamesService,
@@ -55,6 +60,7 @@ from imageSearchWorkbench.ui.searchParameters.folderSection import FolderSection
 from imageSearchWorkbench.ui.searchParameters.lookForSection import LookForSection
 from imageSearchWorkbench.ui.searchParameters.narrowSection import NarrowSection
 from imageSearchWorkbench.ui.searchParameters.searchSection import SearchSection
+from imageSearchWorkbench.ui.widgets.imagePathEdit import droppedPicture
 from imageSearchWorkbench.ui.widgets.reportingView import ReportingView
 
 resetText = "Search parameters reset to their defaults."
@@ -99,10 +105,11 @@ class SearchParametersView(ReportingView):
             contentLayout.addWidget(section)
         contentLayout.addStretch(1)  # the room left goes below the steps, not into them
 
-        scrollArea = QScrollArea()
+        self.scrollArea = scrollArea = QScrollArea()
         scrollArea.setWidgetResizable(True)
         scrollArea.setFrameShape(QScrollArea.Shape.NoFrame)
         scrollArea.setWidget(content)
+        self.setAcceptDrops(True)  # a picture, for Like an Image
 
         self.resetButton = QPushButton("Reset to Defaults")
         self.resetButton.clicked.connect(self.onReset)
@@ -234,6 +241,30 @@ class SearchParametersView(ReportingView):
         self.loadParameters(SearchParameters())
         self.reportStatus(joinStatus(resetText, self.summary))
         self.searchFoldersChanged.emit(self.folderSection.folders())  # the defaults have none
+
+    def usePicture(self, picture: Path, atLeastPercent: int | None = None) -> None:
+        """Make the search Like an Image, for `picture`, and bring step 2 into view."""
+        self.lookForSection.usePicture(picture, atLeastPercent)
+        self.scrollArea.ensureWidgetVisible(self.lookForSection.similarityPanel)
+
+    def findCopiesOf(self, picture: Path) -> None:
+        """Search the folders for copies of `picture` now, from the Search Results tab."""
+        self.usePicture(picture, SimilarityCriteria().thresholdPercent)
+        self.onStartSearch()
+
+    def dragEnterEvent(self, event: QDragEnterEvent) -> None:
+        if droppedPicture(event.mimeData()) is not None:
+            event.acceptProposedAction()
+
+    def dragMoveEvent(self, event: QDragMoveEvent) -> None:
+        if droppedPicture(event.mimeData()) is not None:
+            event.acceptProposedAction()
+
+    def dropEvent(self, event: QDropEvent) -> None:
+        picture = droppedPicture(event.mimeData())
+        if picture is not None:
+            event.acceptProposedAction()
+            self.usePicture(picture)
 
     def onStartSearch(self) -> None:
         parameters = self.parameters()

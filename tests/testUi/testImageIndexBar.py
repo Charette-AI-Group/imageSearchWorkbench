@@ -121,7 +121,7 @@ def testTheBarShowsOnlyForSearchesThatCompareWhatImagesShow(qtbot, installed) ->
         section.setKind(kind)
         shown[kind] = section.indexBar.isVisibleTo(section)
     assert shown == {SearchKind.anything: False, SearchKind.duplicates: False,
-                     SearchKind.similarTo: True, SearchKind.description: True}
+                     SearchKind.similarTo: False, SearchKind.description: True}
 
     section.setKind(SearchKind.duplicates)
     combo = section.similarityPanel.methodCombo

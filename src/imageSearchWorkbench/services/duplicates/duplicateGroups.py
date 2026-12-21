@@ -19,6 +19,10 @@ quality can fall to 0.9 too; Perceptual Hash finds those.)
 
 Groups come out in the order of their first image, and the images within a
 group in their own order, so the search's folder order carries through.
+
+Like an Image compares one picture with every image instead (alikeByHash,
+alikeByVector), and gives each a percentage on the same scale, so an image
+it lists at 90 % would join that picture's group in Duplicates at 90 %.
 """
 
 from __future__ import annotations
@@ -90,6 +94,30 @@ def vectorPairs(vectors: np.ndarray, thresholdPercent: int,
         rows, columns = np.nonzero(vectors[start:start + step] @ vectors.T >= limit)
         pairs.append(laterPairs(rows + start, columns))
     return pairs
+
+
+def alikeByHash(shape: int, colour: int, shapes: np.ndarray, colours: np.ndarray) -> np.ndarray:
+    """How alike each image is to one picture, in whole percent; -1 where its colour is apart.
+
+    The share of the 64 bits in common, rounded down: an image at least
+    `p` % alike is exactly one within maxHashDistance(p) bits.
+    """
+    shapes = np.asarray(shapes, dtype=np.uint64)
+    distances = np.bitwise_count(shapes ^ np.uint64(shape)).astype(np.int64)
+    percents = 100 - (distances * 100 + hashBits - 1) // hashBits  # 100 - ceil(100 d / 64)
+    apart = np.abs(channels(colours) - channels([colour])).max(axis=1, initial=0)
+    percents[apart > colourTolerance] = -1
+    return percents
+
+
+def alikeByVector(vector: np.ndarray, vectors: np.ndarray) -> np.ndarray:
+    """How alike each unit vector is to `vector`, in whole percent, on minCosine's scale.
+
+    Rounded to the nearest: kept as float16, the same picture comes out a hair under 1.
+    """
+    cosines = np.asarray(vectors, dtype=np.float32) @ np.asarray(vector, dtype=np.float32)
+    percents = np.floor(100 - (1 - cosines) * 100 / aiCosineSpan + 0.5)
+    return np.clip(percents, 0, 100).astype(np.int64)
 
 
 def laterPairs(rows: np.ndarray, columns: np.ndarray) -> np.ndarray:

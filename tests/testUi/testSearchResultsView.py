@@ -5,8 +5,8 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from PySide6.QtCore import Qt
-from searchFixtures import makeImages, makePicture, saveCopy, withFolder
+from PySide6.QtCore import QPoint, Qt
+from searchFixtures import likeSearch, makeImages, makePicture, saveCopy, withFolder
 
 from imageSearchWorkbench import appConfig
 from imageSearchWorkbench.models.searchOutcome import SearchOutcome
@@ -79,14 +79,15 @@ def testNothingFoundSaysSoAndHidesTheStrip(qtbot, views, tmp_path) -> None:
 def testCriteriaNotAppliedYetAreSaid(qtbot, views, tmp_path) -> None:
     makeImages(tmp_path, "a.png")
     parameters = withFolder(tmp_path)
-    parameters.kind = SearchKind.similarTo
+    parameters.kind = SearchKind.description
+    parameters.textSearch.query = "a dog"
     view = makeView(qtbot, views)
 
     view.showSearch(parameters)
     waitForSearch(qtbot, view)
 
     assert "Not applied yet" in view.summaryLabel.text()
-    assert "Like an Image" in view.summaryLabel.text()
+    assert "Describe It" in view.summaryLabel.text()
 
 
 def testANewSearchReplacesTheOldOne(qtbot, views, tmp_path) -> None:
@@ -663,3 +664,71 @@ def testADuplicatesSearchSendsNewsWhileItReads(qtbot, tmp_path) -> None:
         worker.start()
     qtbot.waitUntil(lambda: "Comparing 5 images..." in news, timeout=3000)
     assert "Reading images: 5 of 5" in news
+
+
+def captionsOf(view: SearchResultsView) -> list[str]:
+    strip = view.filmStrip
+    return [strip.item(row).data(captionRole) for row in range(strip.count())]
+
+
+def testLikeAnImageListsTheMostAlikeFirstSayingHowAlike(qtbot, views, tmp_path) -> None:
+    pictures = picturePairs(tmp_path / "one", tmp_path / "two")
+    view = makeView(qtbot, views)
+
+    view.showSearch(likeSearch(tmp_path, pictures["a"]))  # a itself is in one
+    waitForSearch(qtbot, view)
+
+    assert view.filmStrip.images() == [pictures["a copy"]]
+    assert captionsOf(view)[0].endswith(" % alike")
+    assert not view.filmStrip.item(0).data(shadedRole)
+    summary = view.summaryLabel.text()
+    assert "Found 1 image at least 90 % like a.jpg, the most alike first." in summary
+    assert "a.jpg itself is in the search folders, so it is not listed." in summary
+    assert "Each name says how alike the image is to a.jpg." in summary
+
+
+def testRemovingAFolderKeepsEachImageWithItsOwnLikeness(qtbot, views, tmp_path) -> None:
+    pictures = picturePairs(tmp_path / "one", tmp_path / "two")
+    outside = saveCopy(pictures["a"], tmp_path / "new.jpg")
+    view = makeView(qtbot, views)
+    view.showSearch(likeSearch(tmp_path / "one", outside))
+    view.searched.folders = view.folders = [tmp_path / "one", tmp_path / "two"]
+    waitForSearch(qtbot, view)
+    view.found, view.alike = [pictures["a copy"], pictures["a"]], [97, 100]
+
+    view.keepFolders([tmp_path / "one"])
+
+    assert view.found == [pictures["a"]] and view.alike == [100]
+    assert captionsOf(view) == ["100 % alike"]
+
+
+def testASearchThatCannotRunGoesToADialog(qtbot, views, tmp_path) -> None:
+    makeImages(tmp_path / "folder", "a.png")
+    notes = tmp_path / "notes.jpg"
+    notes.write_text("not a picture")
+    view = makeView(qtbot, views)
+    errors: list[tuple[str, str]] = []
+    view.errorMessage.connect(lambda title, message: errors.append((title, message)))
+
+    view.showSearch(likeSearch(tmp_path / "folder", notes))
+    waitForSearch(qtbot, view)
+
+    assert len(errors) == 1 and errors[0][0] == "Start Search"
+    assert "could not be read as a picture" in errors[0][1]
+    assert "The search could not run." in view.summaryLabel.text()
+
+
+def testRightClickingAnImageOffersToFindItsCopies(qtbot, views, tmp_path) -> None:
+    makeImages(tmp_path, "a.png", "b.png")
+    view = makeView(qtbot, views)
+    view.showSearch(withFolder(tmp_path))
+    waitForSearch(qtbot, view)
+    strip = view.filmStrip
+
+    menu = view.stripMenu(strip.visualItemRect(strip.item(1)).center())
+
+    assert [action.text() for action in menu.actions()] == ["Find Copies of This Image"]
+    with qtbot.waitSignal(view.findCopiesRequested) as asked:
+        menu.actions()[0].trigger()
+    assert asked.args == [tmp_path / "b.png"]
+    assert view.stripMenu(QPoint(-5, -5)) is None  # not on an image: no menu

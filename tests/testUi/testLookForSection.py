@@ -99,8 +99,23 @@ def testOnlyTheChosenKindsOptionsAreShown(section) -> None:
 def testKindsStillBeingDevelopedSaySo(section) -> None:
     badges = {kind: card.badgeLabel.isVisible() for kind, card in section.cards.items()}
     assert badges == {SearchKind.anything: False, SearchKind.duplicates: False,
-                      SearchKind.similarTo: True, SearchKind.description: True}
-    assert section.cards[SearchKind.similarTo].badgeLabel.text() == "Coming Soon"
+                      SearchKind.similarTo: False, SearchKind.description: True}
+    assert section.cards[SearchKind.description].badgeLabel.text() == "Coming Soon"
+
+
+def testUsingAPictureMakesTheSearchLikeAnImage(qtbot, section, tmp_path) -> None:
+    panel = section.similarityPanel
+    panel.thresholdSlider.setValue(60)
+
+    with qtbot.waitSignal(section.changed):
+        section.usePicture(tmp_path / "new.jpg", atLeastPercent=90)
+
+    assert section.kind() == SearchKind.similarTo
+    assert panel.referenceEdit.text() == str(tmp_path / "new.jpg")
+    assert panel.thresholdSlider.value() == 90
+    panel.thresholdSlider.setValue(97)
+    section.usePicture(tmp_path / "other.jpg", atLeastPercent=90)
+    assert panel.thresholdSlider.value() == 97  # already stricter: left as it is
 
 
 def testChoosingACardIsAChange(qtbot, section) -> None:
@@ -122,6 +137,36 @@ def testTheMethodWaitsUnderMoreOptions(section) -> None:
     panel.moreOptions.toggleButton.click()
 
     assert panel.methodCombo.isVisible()
+
+
+def testMaximumResultsIsUnderMoreOptionsBelowTheMethodForLikeAnImageOnly(section) -> None:
+    panel = section.similarityPanel
+    panel.moreOptions.toggleButton.click()
+    section.cards[SearchKind.similarTo].click()
+    form = panel.optionsForm
+    assert form.getWidgetPosition(panel.maxResultsSpin)[0] == (
+        form.getWidgetPosition(panel.methodCombo)[0] + 1)
+    assert panel.maxResultsSpin.isVisible() and panel.maxResultsSpin.value() == 5
+    assert form.labelForField(panel.maxResultsSpin).text() == "Maximum Results:"
+
+    section.cards[SearchKind.duplicates].click()
+
+    assert panel.methodCombo.isVisible() and not panel.maxResultsSpin.isVisible()
+
+
+def testMaximumResultsRoundTripsAndIsAChange(qtbot, section) -> None:
+    parameters = SearchParameters()
+    parameters.kind = SearchKind.similarTo
+    parameters.similarity.maxResults = 12
+    section.loadFrom(parameters)
+    assert section.similarityPanel.maxResultsSpin.value() == 12
+
+    with qtbot.waitSignal(section.changed):
+        section.similarityPanel.maxResultsSpin.setValue(3)
+
+    read = SearchParameters()
+    section.applyTo(read)
+    assert read.similarity.maxResults == 3
 
 
 def testEveryKindRoundTrips(section) -> None:

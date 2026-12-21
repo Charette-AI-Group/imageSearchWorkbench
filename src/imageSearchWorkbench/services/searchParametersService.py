@@ -70,9 +70,9 @@ def problemsWith(parameters: SearchParameters, checkDisk: bool = True) -> list[s
     if parameters.kind == SearchKind.similarTo:
         reference = parameters.similarity.referenceImage
         if reference is None:
-            problems.append("Choose the image to find images like.")
+            problems.append("Choose the picture to look for, or drop it on this tab.")
         elif checkDisk and not reference.is_file():
-            problems.append(f"The image to find images like does not exist: {reference}")
+            problems.append(f"The picture to look for does not exist: {reference}")
     if parameters.kind == SearchKind.description and not parameters.textSearch.query.strip():
         problems.append("Type a description to search for.")
 
@@ -134,24 +134,26 @@ def describe(parameters: SearchParameters) -> list[str]:
 def needsImageIndex(kind: SearchKind, method: SimilarityMethod) -> bool:
     """Whether this kind of search compares what images show, so needs them described first.
 
-    Like an Image and Describe It always do; Duplicates only by AI, since
+    Describe It always does; Duplicates and Like an Image only by AI, since
     perceptual hashes are quick enough to work out during the search.
     """
-    if kind == SearchKind.duplicates:
+    if kind in (SearchKind.duplicates, SearchKind.similarTo):
         return method == SimilarityMethod.aiEmbedding
-    return kind in (SearchKind.similarTo, SearchKind.description)
+    return kind == SearchKind.description
 
 
 def describeKind(parameters: SearchParameters) -> str:
     """What the images must look like, in a line; empty when they may look like anything."""
     similarity = parameters.similarity
     alike = (f"{similarityMethodLabels[similarity.method]}, "
-             f"at least {similarity.thresholdPercent}% alike")
+             f"at least {similarity.thresholdPercent} % alike")
     match parameters.kind:
         case SearchKind.duplicates:
             return f"Duplicate images, {alike}"
         case SearchKind.similarTo:
-            return f"Images like {similarity.referenceImage}, {alike}"
+            return (f"Images like {similarity.referenceImage}, {alike}, "
+                    f"at most {similarity.maxResults} "
+                    f"{'image' if similarity.maxResults == 1 else 'images'}")
         case SearchKind.description:
             text = parameters.textSearch
             return (f"Described as \"{text.query.strip()}\" using {modelNameOf(text)}, "
@@ -201,6 +203,7 @@ def fromJson(text: str) -> SearchParameters:
         similarity=build(SimilarityCriteria, data.get("similarity"), {
             "method": SimilarityMethod,
             "referenceImage": lambda v: Path(v) if v else None,
+            "maxResults": positiveCount,
         }),
         textSearch=build(TextSearchCriteria, data.get("textSearch"), {}),
     )
@@ -239,6 +242,13 @@ def fromTickedSections(data: dict[str, Any]) -> dict[str, Any]:
             dateExif[name] = unset
     return {**data, "kind": kind.value, "filters": dateExif,
             "fileNameText": dateExif.get("fileNameText", "") if ticked else ""}
+
+
+def positiveCount(value: Any) -> int:
+    """A saved count of at least 1; anything else is unreadable, so the default is kept."""
+    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+        raise ValueError(f"not a count: {value!r}")
+    return value
 
 
 def build(kind: type, values: Any, converters: dict[str, Any]) -> Any:

@@ -77,3 +77,24 @@ def testSmallBlocksGiveTheSameGroups(monkeypatch) -> None:
     monkeypatch.setattr(groups, "blockCells", 1000)  # a few rows at a time
     assert byHash(shapes, colours, 95) == whole
     assert len(whole) == 40 and all(len(group) == 2 for group in whole)
+
+
+def testHowAlikeOnePictureIsByHashAgreesWithTheGrouping() -> None:
+    shapes, colours = hashes(0, 0b111111, 0b1111111, (1 << 64) - 1)
+    assert groups.alikeByHash(0, 0x808080, shapes, colours).tolist() == [100, 90, 89, 0]
+    for percent in range(50, 101):  # at least p % alike is within the bits p allows
+        for bits in range(65):
+            shape = np.array([(1 << bits) - 1], dtype=np.uint64)
+            alike = groups.alikeByHash(0, 0x808080, shape, np.array([0x808080]))[0]
+            assert (alike >= percent) == (bits <= groups.maxHashDistance(percent))
+
+
+def testAPictureInOtherColoursIsNotAlikeByHash() -> None:
+    assert groups.alikeByHash(0, 0x808080, *hashes(0, colour=0x10A0FF)).tolist() == [-1]
+
+
+def testHowAlikeByVectorFollowsTheCosineScale() -> None:
+    cosines = [1.0, 0.9999, 0.99, 0.98, 0.9, 0.0]
+    vectors = np.array([[cosine, np.sqrt(1 - cosine**2)] for cosine in cosines])
+    assert groups.alikeByVector(np.array([1.0, 0.0]), vectors).tolist() == [
+        100, 100, 95, 90, 50, 0]

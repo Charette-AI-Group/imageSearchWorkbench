@@ -17,6 +17,7 @@ from imageSearchWorkbench.models.searchParameters import (
     FolderCriteria,
     SearchKind,
     SearchParameters,
+    SimilarityCriteria,
 )
 from imageSearchWorkbench.services.fileNamePatternService import quotedAlternatives
 from imageSearchWorkbench.services.nameCountService import imagesText
@@ -84,13 +85,21 @@ def whatPart(parameters: SearchParameters) -> str:
         case SearchKind.duplicates:
             subject = "duplicate images"
         case SearchKind.similarTo:
-            reference = parameters.similarity.referenceImage
-            subject = f"images like {reference.name if reference else 'an image'}"
+            subject = mostAlikePart(parameters.similarity)
         case SearchKind.description:
             subject = f'images showing "{parameters.textSearch.query.strip()}"'
         case _:
             subject = "images" if clauses else "every image"
     return ", ".join([subject + (" " + clauses[0] if clauses else ""), *clauses[1:]])
+
+
+def mostAlikePart(similarity: SimilarityCriteria) -> str:
+    """Like an Image: how many it lists, as it lists the most alike first."""
+    reference = similarity.referenceImage
+    name = reference.name if reference else "an image"
+    if similarity.maxResults == 1:
+        return f"the image most like {name}"
+    return f"the {similarity.maxResults:,} images most like {name}"
 
 
 def nameClause(fileNameText: str) -> str:

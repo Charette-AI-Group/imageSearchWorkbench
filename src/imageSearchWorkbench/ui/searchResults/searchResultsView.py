@@ -28,6 +28,12 @@ group and which copy it is (Group 5 of 120, copy 2 of 3), every other group
 is shaded, and the status bar counts by group. Taking images off keeps the
 groups whole: an image left with no copy in the search folders goes too.
 
+A Like an Image search lists the most alike first, and each name says how
+alike (98 % alike). Right-clicking an image offers Find Copies of This Image,
+which the window hands to the Search Parameters tab to search for at once. A
+search that could not run - its picture unreadable, say - is a failure, so
+its reason goes to a dialog.
+
 A name edited in the strip is renamed here, on a background task, since a
 slow drive should not freeze the window. A rename that fails is a failure,
 so it goes to a dialog with the reason; a name given up on is only noted.
@@ -39,9 +45,9 @@ import dataclasses
 import html
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QUrl
+from PySide6.QtCore import QPoint, Qt, QUrl, Signal
 from PySide6.QtGui import QDesktopServices, QImage, QShowEvent
-from PySide6.QtWidgets import QBoxLayout, QHBoxLayout, QLabel, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QBoxLayout, QHBoxLayout, QLabel, QMenu, QVBoxLayout, QWidget
 
 from imageSearchWorkbench import appConfig
 from imageSearchWorkbench.models.searchOutcome import SearchOutcome
@@ -59,8 +65,11 @@ from imageSearchWorkbench.services.resultPagesService import (
     pageSlice,
 )
 from imageSearchWorkbench.services.searchOutcomeText import (
+    alikeCaption,
     groupsHint,
     leftOutNotes,
+    likeHint,
+    notRunText,
     openHint,
     outcomeStatus,
     takenOffNote,
@@ -77,10 +86,13 @@ from imageSearchWorkbench.ui.widgets.reportingView import ReportingView
 noSearchYet = "No search has been run yet. Set up a search on the Search Parameters tab."
 foldersClearedText = ("The search folders were cleared, and the results of the last search "
                       "with them. Add folders on the Search Parameters tab to search again.")
+findCopiesText = "Find Copies of This Image"
 
 
 class SearchResultsView(ReportingView):
     tabTitle = "Search Results"
+    # An image the user wants the copies of, from the strip's right-click menu.
+    findCopiesRequested = Signal(Path)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -92,6 +104,7 @@ class SearchResultsView(ReportingView):
         self.renames = TaskRunner(self)
         self.found: list[Path] = []  # every image the search listed, in order
         self.groupOf: list[int] = []  # Duplicates: the group of each image found
+        self.alike: list[int] = []  # Like an Image: how alike each image found is, in %
         self.page = 1
         self.outcome: SearchOutcome | None = None  # what the search reported
         self.searched: FolderCriteria | None = None  # the folders as they were searched
@@ -116,6 +129,8 @@ class SearchResultsView(ReportingView):
         self.filmStrip.renameRequested.connect(self.renameImage)
         self.filmStrip.renameAbandoned.connect(self.onRenameAbandoned)
         self.filmStrip.viewChanged.connect(self.onViewChanged)
+        self.filmStrip.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.filmStrip.customContextMenuRequested.connect(self.onStripMenuRequested)
         self.filmStrip.hide()
         self.pageBar = PageBar()
         self.pageBar.setObjectName("pageBar")
@@ -154,6 +169,7 @@ class SearchResultsView(ReportingView):
         self.criteriaLines = searchParametersService.describe(parameters)
         self.found = []
         self.groupOf = []
+        self.alike = []
         self.outcome = None
         # A copy: the folders as searched, whatever happens to the form's list later.
         self.searched = dataclasses.replace(parameters.folder,
@@ -177,6 +193,9 @@ class SearchResultsView(ReportingView):
         self.outcome = outcome
         self.found = list(outcome.images)
         self.groupOf = list(outcome.groupOf)
+        self.alike = list(outcome.alike)
+        if outcome.failure:
+            self.reportError("Start Search", outcome.failure)
         if self.searched is not None and self.folders != self.searched.folders:
             # Folders were removed while it searched: their images never show.
             self.takenOff, self.alone = self.keepCovered()
@@ -206,6 +225,9 @@ class SearchResultsView(ReportingView):
             onPage = range(rows.start, rows.start + len(images))
             self.filmStrip.setImages(images, groupLabels.captionsFor(self.groupOf, onPage),
                                      groupLabels.shadedRows(self.groupOf[rows]))
+        elif self.alike and images:
+            self.filmStrip.setImages(images, [alikeCaption(percent)
+                                              for percent in self.alike[rows]])
         else:
             self.filmStrip.setImages(images)
         self.filmStrip.scrollToTop()
@@ -270,6 +292,7 @@ class SearchResultsView(ReportingView):
         self.criteriaLines = []
         self.found = []
         self.groupOf = []
+        self.alike = []
         self.outcome = self.searched = None
         self.folders = []
         self.takenOff = self.alone = 0
@@ -317,6 +340,9 @@ class SearchResultsView(ReportingView):
         alone = 0
         if self.groupOf and dropped:
             kept, self.groupOf, alone = groupLabels.keepGroups(self.found, self.groupOf, kept)
+        if self.alike and dropped:
+            alikeOf = dict(zip(self.found, self.alike, strict=True))
+            self.alike = [alikeOf[image] for image in kept]
         self.found = kept
         return dropped, alone
 
@@ -369,13 +395,16 @@ class SearchResultsView(ReportingView):
         self.summaryLabel.setText(f"<b>Searching for</b><ul>{items}</ul>{footer}")
 
     def outcomeHtml(self, outcome: SearchOutcome) -> str:
+        if outcome.failure:
+            return f"<b>{notRunText}</b><br>" + html.escape(outcome.failure).replace("\n", "<br>")
         parts = [f"<b>{html.escape(outcomeStatus(outcome, len(self.found)))}</b>"]
         if self.takenOff:
             parts.append("<i>" + html.escape(
                 takenOffNote(self.takenOff, self.alone, len(self.found))) + "</i>")
         if self.found:
-            hints = f"{groupsHint} {openHint}" if self.groupOf else openHint
-            parts.append(html.escape(hints))
+            hints = (groupsHint if self.groupOf
+                     else likeHint(outcome) if outcome.reference is not None else "")
+            parts.append(html.escape(f"{hints} {openHint}".strip()))
         parts.extend(f"<i>{html.escape(note)}</i>" for note in leftOutNotes(outcome))
         if outcome.notApplied:
             parts.append("<i>Not applied yet (still being developed): "
@@ -384,6 +413,23 @@ class SearchResultsView(ReportingView):
             parts.append("<i>Could not read: " + html.escape(
                 ", ".join(str(path) for path in outcome.unreadableFolders)) + "</i>")
         return "<br>".join(parts)
+
+    # -------------------------------------------------------------- menu --
+
+    def stripMenu(self, point: QPoint) -> QMenu | None:
+        """The right-click menu for the image at `point`, in the strip's viewport; None if none."""
+        path = self.filmStrip.imagePath(self.filmStrip.indexAt(point).row())
+        if path is None:
+            return None
+        menu = QMenu(self)
+        menu.addAction(findCopiesText, lambda: self.findCopiesRequested.emit(path))
+        return menu
+
+    def onStripMenuRequested(self, point: QPoint) -> None:
+        menu = self.stripMenu(point)
+        if menu is not None:
+            menu.exec(self.filmStrip.viewport().mapToGlobal(point))
+            menu.deleteLater()
 
     # -------------------------------------------------------------- open --
 

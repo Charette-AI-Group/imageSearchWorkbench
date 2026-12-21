@@ -7,6 +7,7 @@ from PySide6.QtGui import QKeySequence
 from searchFixtures import makeImages
 
 from imageSearchWorkbench import appConfig
+from imageSearchWorkbench.models.searchParameters import SearchKind
 from imageSearchWorkbench.services import themeService, windowStateService
 from imageSearchWorkbench.ui.mainWindow import MainWindow
 
@@ -382,3 +383,19 @@ def testF1InTheManualTakesItBackToTheTop(qtbot, monkeypatch) -> None:
     qtbot.waitUntil(lambda: mainWindow.manualWorker is None, timeout=5000)
     qtbot.waitUntil(lambda: viewer.browser.verticalScrollBar().value() == 0, timeout=3000)
     viewer.close()
+
+
+def testFindCopiesOfAnImageFoundSearchesForItAtOnce(qtbot, tmp_path) -> None:
+    a, _ = makeImages(tmp_path, "a.png", "b.png")
+    mainWindow = MainWindow()
+    qtbot.addWidget(mainWindow)
+    parametersView, results = mainWindow.searchParametersView, mainWindow.searchResultsView
+    parametersView.folderSection.addFolders([tmp_path])
+
+    results.findCopiesRequested.emit(a)
+
+    assert parametersView.lookForSection.kind() == SearchKind.similarTo
+    assert mainWindow.tabWidget.currentWidget() is results
+    qtbot.waitUntil(lambda: not results.isSearching(), timeout=5000)
+    # Plain blue pictures of one size: b is a copy of a, which itself is left out.
+    assert results.filmStrip.images() == [tmp_path / "b.png"]

@@ -2,11 +2,11 @@
 
 What it applies today: the search folders (with or without subfolders), the
 file types, File Name Contains, and a date range on the file's modified date.
-Duplicates goes on from the images these keep (services/duplicates/). The
-EXIF criteria (date taken, camera, GPS) need an imaging library to read the
-tags, and Like an Image and Describe It need their engines; while they are
-missing, a criterion asked for is listed in `notApplied` rather than silently
-ignored, so a result is never mistaken for a filtered one.
+Duplicates and Like an Image go on from the images these keep
+(services/duplicates/). The EXIF criteria (date taken, camera, GPS) need an
+imaging library to read the tags, and Describe It needs its engine; while
+they are missing, a criterion asked for is listed in `notApplied` rather than
+silently ignored, so a result is never mistaken for a filtered one.
 
 Walking folders is slow I/O, so this runs on SearchWorker's thread; it checks
 `shouldStop` between files so a new search can cut an old one short.
@@ -29,7 +29,7 @@ from imageSearchWorkbench.services.searchParametersService import kindLabels
 logger = logging.getLogger(__name__)
 
 
-kindsNotAppliedYet = (SearchKind.similarTo, SearchKind.description)
+kindsNotAppliedYet = (SearchKind.description,)
 
 
 def notAppliedYet(parameters: SearchParameters) -> list[str]:

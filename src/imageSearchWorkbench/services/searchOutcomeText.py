@@ -10,6 +10,15 @@ openHint = ("Double-click an image to open it in your default viewer. "
             "To rename one, click the name of the selected image, or press F2.")
 groupsHint = ("Each group is a picture and its copies, one after the other; every other "
               "group is shaded.")
+notRunText = "The search could not run."
+
+
+def likeHint(outcome: SearchOutcome) -> str:
+    return f"Each name says how alike the image is to {outcome.reference.name}."
+
+
+def alikeCaption(percent: int) -> str:
+    return f"{percent} % alike"
 
 
 def plural(count: int, word: str, many: str | None = None) -> str:
@@ -18,7 +27,20 @@ def plural(count: int, word: str, many: str | None = None) -> str:
 
 def outcomeStatus(outcome: SearchOutcome, shown: int | None = None) -> str:
     """The search's result in a sentence; `shown` is how many are listed now, if fewer."""
-    if outcome.duplicates:
+    if outcome.failure:
+        return notRunText
+    if outcome.reference is not None:
+        like = f"at least {outcome.thresholdPercent} % like {outcome.reference.name}"
+        if not outcome.matchedCount:
+            return f"No image {like} among the {plural(outcome.compared, 'image')} compared."
+        found = f"Found {plural(outcome.matchedCount, 'image')} {like}"
+        if not outcome.truncated:
+            return withPages(f"{found}, the most alike first.", outcome, shown)
+        listed = len(outcome.images)
+        mostAlike = ("only the most alike is listed" if listed == 1
+                     else f"the {listed:,} most alike are listed")
+        return withPages(f"{found}; {mostAlike}.", outcome, shown)
+    elif outcome.duplicates:
         if not outcome.matchedCount:
             return f"No duplicates among the {plural(outcome.compared, 'image')} compared."
         found = (f"Found {plural(outcome.groupCount, 'group')} of duplicates, "
@@ -27,19 +49,34 @@ def outcomeStatus(outcome: SearchOutcome, shown: int | None = None) -> str:
         return "No images matched the search."
     else:
         found = f"Found {plural(outcome.matchedCount, 'image')}."
-    listed, perPage = len(outcome.images), appConfig.imagesPerPage
-    shown = listed if shown is None else shown
-    inPages = f"in pages of {perPage:,}" if pageCount(shown, perPage) > 1 else ""
+    listed = len(outcome.images)
     if outcome.truncated:
-        found += f" Only the first {listed:,} are listed{', ' + inPages if inPages else ''}."
-    elif inPages:
-        found += f" Shown {inPages}."
-    return found
+        inPages = pagesPart(outcome, shown)
+        return f"{found} Only the first {listed:,} are listed{', ' + inPages if inPages else ''}."
+    return withPages(found, outcome, shown)
+
+
+def pagesPart(outcome: SearchOutcome, shown: int | None) -> str:
+    """"in pages of N" when the images listed fill more than a page, else nothing."""
+    shown = len(outcome.images) if shown is None else shown
+    perPage = appConfig.imagesPerPage
+    return f"in pages of {perPage:,}" if pageCount(shown, perPage) > 1 else ""
+
+
+def withPages(found: str, outcome: SearchOutcome, shown: int | None) -> str:
+    inPages = pagesPart(outcome, shown)
+    return f"{found} Shown {inPages}." if inPages else found
 
 
 def leftOutNotes(outcome: SearchOutcome) -> list[str]:
-    """Duplicates: the images that could not be compared, and why."""
+    """Duplicates and Like an Image: the images not compared or not listed, and why."""
     notes: list[str] = []
+    if outcome.referenceInFolders:
+        notes.append(f"{outcome.reference.name} itself is in the search folders, so it is "
+                     "not listed.")
+    if outcome.reference is not None and outcome.truncated:
+        notes.append(maxResultsNote(outcome.matchedCount - len(outcome.images),
+                                    outcome.thresholdPercent))
     if outcome.notDescribed:
         notes.append(f"{plural(outcome.notDescribed, 'image')} not compared, as not "
                      "described yet: Describe Images, on the Search Parameters tab, "
@@ -49,6 +86,14 @@ def leftOutNotes(outcome: SearchOutcome) -> list[str]:
                      f"{'it cannot' if outcome.unreadableImages == 1 else 'they cannot'} "
                      "be read as pictures.")
     return notes
+
+
+def maxResultsNote(notListed: int, percent: int) -> str:
+    """Like an Image: those alike enough that Maximum Results left off the list."""
+    verb = "is" if notListed == 1 else "are"
+    return (f"{plural(notListed, 'more image')} at least {percent} % alike {verb} not "
+            "listed: Maximum Results, under More Options on the Search Parameters tab, "
+            "sets how many are.")
 
 
 def takenOffNote(takenOff: int, alone: int, left: int) -> str:

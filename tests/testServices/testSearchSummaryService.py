@@ -58,7 +58,9 @@ def testEachKindIsSaid(tmp_path) -> None:
 
     parameters.kind = SearchKind.similarTo
     parameters.similarity.referenceImage = tmp_path / "beach.jpg"
-    assert service.summarize(parameters).endswith("for images like beach.jpg.")
+    assert service.summarize(parameters).endswith("for the 5 images most like beach.jpg.")
+    parameters.similarity.maxResults = 1
+    assert service.summarize(parameters).endswith("for the image most like beach.jpg.")
 
     parameters.kind = SearchKind.description
     parameters.textSearch.query = " a red canoe "
@@ -68,7 +70,8 @@ def testEachKindIsSaid(tmp_path) -> None:
 def testWhatAKindStillNeedsIsSaidWithoutLookingAtTheDisk() -> None:
     parameters = withFolder(Path("Z:/not/there"))
     parameters.kind = SearchKind.similarTo
-    assert service.summarize(parameters) == "Choose the image to find images like."
+    assert service.summarize(parameters) == (
+        "Choose the picture to look for, or drop it on this tab.")
     parameters.similarity.referenceImage = Path("Z:/not/there.jpg")
     assert service.summarize(parameters).startswith("Looks in there")
 
