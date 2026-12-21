@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import pytest
-from PySide6.QtGui import QFontInfo
+from PySide6.QtGui import QFontInfo, QPalette
 from PySide6.QtWidgets import QFrame
 
 from imageSearchWorkbench.models.searchParameters import SearchKind, SearchParameters
@@ -19,6 +19,11 @@ def section(qtbot) -> LookForSection:
     made.show()
     qtbot.waitExposed(made)
     return made
+
+
+def turnOn(section: LookForSection) -> None:
+    """Tick Also Search by What Images Show, as a click would."""
+    section.byContentCheck.click()
 
 
 def testFileNameContainsComesFirst(section) -> None:
@@ -71,13 +76,77 @@ def testTheFileNameTextIsTrimmedAndOptional(section) -> None:
     assert parameters.fileNameText == "IMG_2041"
 
 
-def testAnythingIsChosenAtFirst(section) -> None:
-    assert section.kind() == SearchKind.anything
-    assert section.cards[SearchKind.anything].isChecked()
+def testTheBoxHeadsTheCardsAndIsOffAtFirst(section) -> None:
+    check = section.byContentCheck
+    layout = section.bodyLayout
+    position = layout.indexOf(check)
+    assert check.text() == "Also Search by What Images Show"
+    assert layout.itemAt(position + 1).layout().itemAt(0).widget() is (
+        section.cards[SearchKind.duplicates])
+    assert list(section.cards) == [SearchKind.duplicates, SearchKind.similarTo,
+                                   SearchKind.description]  # no Anything card
+    assert not check.isChecked() and section.kind() == SearchKind.anything
+    assert not any(card.isEnabled() for card in section.cards.values())
     assert section.optionsStack.currentWidget() is section.anythingPage
 
 
+def testTickingTheBoxTurnsTheCardsOnAndOffKeepingTheChoice(section) -> None:
+    turnOn(section)
+    assert all(card.isEnabled() for card in section.cards.values())
+    assert section.kind() == SearchKind.duplicates  # the first, until another is chosen
+    assert section.similarityPanel.isVisible()
+
+    section.cards[SearchKind.similarTo].click()
+    section.byContentCheck.click()
+
+    assert section.kind() == SearchKind.anything
+    assert not any(card.isEnabled() for card in section.cards.values())
+    assert section.optionsStack.currentWidget() is section.anythingPage
+    assert not section.similarityPanel.isVisible()
+
+    section.byContentCheck.click()
+
+    assert section.kind() == SearchKind.similarTo
+
+
+def testTheOptionsSpanTheSectionAfterTheCardsAreTurnedOffAndOn(qtbot, section) -> None:
+    """adjustSize() once left them at their own width, a third of the section."""
+    section.resize(950, 700)
+    turnOn(section)
+    section.cards[SearchKind.similarTo].click()
+    qtbot.waitUntil(lambda: section.optionsStack.width() == section.nameBox.width(),
+                    timeout=2000)
+
+
+def testComingSoonTurnsGreyWithItsCard(section) -> None:
+    badge = section.cards[SearchKind.description].badgeLabel
+    assert badge.foregroundRole() == QPalette.ColorRole.PlaceholderText  # off: muted
+    turnOn(section)
+    assert badge.foregroundRole() == QPalette.ColorRole.Link
+
+
+def testTickingTheBoxIsAChange(qtbot, section) -> None:
+    with qtbot.waitSignal(section.changed):
+        turnOn(section)
+    with qtbot.waitSignal(section.changed):
+        section.byContentCheck.click()
+
+
+def testLoadingAKindTicksTheBoxAndLoadingAnythingClearsIt(section) -> None:
+    parameters = SearchParameters()
+    parameters.kind = SearchKind.description
+    section.loadFrom(parameters)
+    assert section.byContentCheck.isChecked()
+    assert section.cards[SearchKind.description].isChecked()
+
+    section.loadFrom(SearchParameters())
+
+    assert not section.byContentCheck.isChecked()
+    assert section.kind() == SearchKind.anything
+
+
 def testTheCardsAreOneChoice(section) -> None:
+    turnOn(section)
     section.cards[SearchKind.duplicates].click()
     section.cards[SearchKind.description].click()
     assert [kind for kind, card in section.cards.items() if card.isChecked()] == [
@@ -86,6 +155,7 @@ def testTheCardsAreOneChoice(section) -> None:
 
 def testOnlyTheChosenKindsOptionsAreShown(section) -> None:
     panel = section.similarityPanel
+    turnOn(section)
     section.cards[SearchKind.duplicates].click()
     assert panel.isVisible() and not panel.referenceRow.isVisible()
 
@@ -98,8 +168,8 @@ def testOnlyTheChosenKindsOptionsAreShown(section) -> None:
 
 def testKindsStillBeingDevelopedSaySo(section) -> None:
     badges = {kind: card.badgeLabel.isVisible() for kind, card in section.cards.items()}
-    assert badges == {SearchKind.anything: False, SearchKind.duplicates: False,
-                      SearchKind.similarTo: False, SearchKind.description: True}
+    assert badges == {SearchKind.duplicates: False, SearchKind.similarTo: False,
+                      SearchKind.description: True}
     assert section.cards[SearchKind.description].badgeLabel.text() == "Coming Soon"
 
 
@@ -110,7 +180,7 @@ def testUsingAPictureMakesTheSearchLikeAnImage(qtbot, section, tmp_path) -> None
     with qtbot.waitSignal(section.changed):
         section.usePicture(tmp_path / "new.jpg", atLeastPercent=90)
 
-    assert section.kind() == SearchKind.similarTo
+    assert section.kind() == SearchKind.similarTo and section.byContentCheck.isChecked()
     assert panel.referenceEdit.text() == str(tmp_path / "new.jpg")
     assert panel.thresholdSlider.value() == 90
     panel.thresholdSlider.setValue(97)
@@ -119,6 +189,7 @@ def testUsingAPictureMakesTheSearchLikeAnImage(qtbot, section, tmp_path) -> None
 
 
 def testChoosingACardIsAChange(qtbot, section) -> None:
+    turnOn(section)
     with qtbot.waitSignal(section.changed):
         section.cards[SearchKind.similarTo].click()
 
@@ -130,6 +201,7 @@ def testHowAlikeIsSaidInWords(section) -> None:
 
 
 def testTheMethodWaitsUnderMoreOptions(section) -> None:
+    turnOn(section)
     section.cards[SearchKind.duplicates].click()
     panel = section.similarityPanel
     assert not panel.methodCombo.isVisible()
@@ -142,6 +214,7 @@ def testTheMethodWaitsUnderMoreOptions(section) -> None:
 def testMaximumResultsIsUnderMoreOptionsBelowTheMethodForLikeAnImageOnly(section) -> None:
     panel = section.similarityPanel
     panel.moreOptions.toggleButton.click()
+    turnOn(section)
     section.cards[SearchKind.similarTo].click()
     form = panel.optionsForm
     assert form.getWidgetPosition(panel.maxResultsSpin)[0] == (

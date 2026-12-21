@@ -64,9 +64,11 @@ in the palette's highlight colour, and opens into its page.
   steps, each a `SearchSection` card - **1 Where to Look** (`folderSection.py`), **2 What to
   Look For** (`lookForSection.py`) and **3 Narrow It Down** (`narrowSection.py`). Step 2 opens
   with File Name Contains (`fileNameBox.py`), the one field every kind of search uses, then
-  one `ChoiceCard` (`ui/widgets/choiceCard.py`) per `SearchKind`: Anything, Duplicates, Like an
-  Image (`similarityPanel.py`) and Describe It (`descriptionPanel.py`); only the chosen card's
-  options show. Options a first search does not need, and each filter of step 3, fold away in
+  the check box **Also Search by What Images Show** over one `ChoiceCard`
+  (`ui/widgets/choiceCard.py`) per kind that looks at the pictures: Duplicates, Like an Image
+  (`similarityPanel.py`) and Describe It (`descriptionPanel.py`). Unticked, the kind is
+  `SearchKind.anything` and the cards are greyed, the one chosen kept for when it is ticked
+  again; ticked, only the chosen card's options show. Options a first search does not need, and each filter of step 3, fold away in
   a `FoldingSection` (`ui/widgets/foldingSection.py`); a filter's folded line says what it is
   set to (`services/searchSummaryService.py`). The status bar says what the search will do or what
   it still needs (`searchSummaryService.summarize`) after each change and on coming back to the

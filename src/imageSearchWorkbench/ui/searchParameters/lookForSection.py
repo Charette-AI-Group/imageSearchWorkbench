@@ -1,9 +1,11 @@
 """Step 2, What to Look For: the file name first, then what the images look like.
 
-File Name Contains works with every kind of search, so it leads. Under it, one
-card per kind of search; Anything, the default, puts no condition on the
-picture. Only the chosen card's options are shown. The kinds whose engines are
-still being developed say so on their cards, rather than only after a search.
+File Name Contains works with every kind of search, so it leads. Under it, a
+check box turns on searching by what images show, off at first: off, the kind
+is Anything and the cards wait, greyed; on, one card per kind of search, the
+last chosen still chosen. Only the chosen card's options are shown. The kinds
+whose engines are still being developed say so on their cards, rather than
+only after a search.
 Under the options of the kinds that compare what images show, the image
 index they need: how many images are indexed, and indexing the rest.
 """
@@ -15,9 +17,8 @@ from pathlib import Path
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (
     QButtonGroup,
+    QCheckBox,
     QGridLayout,
-    QHBoxLayout,
-    QLabel,
     QSizePolicy,
     QStackedWidget,
     QWidget,
@@ -39,8 +40,12 @@ from imageSearchWorkbench.ui.widgets.choiceCard import ChoiceCard
 from imageSearchWorkbench.ui.widgets.textTones import toneLabel
 
 comingSoonText = "Coming Soon"
+byContentText = "Also Search by What Images Show"
+byContentTip = ("Find copies among your images, images like one you pick, or images "
+                "matching words you type")
+# The cards, in order; the first is chosen when the box is first ticked.
+cardKinds = (SearchKind.duplicates, SearchKind.similarTo, SearchKind.description)
 kindDescriptions = {
-    SearchKind.anything: "Any picture",
     SearchKind.duplicates: "Copies among your images",
     SearchKind.similarTo: "Copies of, or like, one you pick",
     SearchKind.description: "Matches words you type",
@@ -59,23 +64,23 @@ class LookForSection(SearchSection):
         self.nameBox.textChanged.connect(self.changed)
         self.nameBox.submitted.connect(self.submitted)
 
-        kindHeader = QHBoxLayout()
-        kindHeader.addWidget(QLabel("And Look Like"))
-        kindHeader.addWidget(toneLabel("Optional", "muted"))
-        kindHeader.addStretch()
+        self.byContentCheck = QCheckBox(byContentText)
+        self.byContentCheck.setObjectName("byContentCheck")
+        self.byContentCheck.setToolTip(byContentTip)
 
         self.kindGroup = QButtonGroup(self)
         self.kindGroup.setExclusive(True)
         self.cards: dict[SearchKind, ChoiceCard] = {}
         cardRow = QGridLayout()
         cardRow.setHorizontalSpacing(8)
-        for column, kind in enumerate(SearchKind):
+        for column, kind in enumerate(cardKinds):
             card = ChoiceCard(kindLabels[kind], kindDescriptions[kind],
                               comingSoonText if kind in comingSoon else "")
             self.kindGroup.addButton(card, column)
             self.cards[kind] = card
             cardRow.addWidget(card, 0, column)
             cardRow.setColumnStretch(column, 1)
+        self.cards[cardKinds[0]].setChecked(True)
 
         self.anythingPage = toneLabel(anythingHint, "muted", wrap=True)
         self.similarityPanel = SimilarityPanel()
@@ -90,20 +95,36 @@ class LookForSection(SearchSection):
 
         self.bodyLayout.addWidget(self.nameBox)
         self.bodyLayout.addSpacing(6)
-        self.bodyLayout.addLayout(kindHeader)
+        self.bodyLayout.addWidget(self.byContentCheck)
         self.bodyLayout.addLayout(cardRow)
         self.bodyLayout.addWidget(self.optionsStack)
         self.indexBar = ImageIndexBar()
         self.bodyLayout.addWidget(self.indexBar)
         self.kindGroup.idToggled.connect(self.onCardToggled)
+        self.byContentCheck.toggled.connect(self.onByContentToggled)
         self.setKind(SearchKind.anything)
 
     def kind(self) -> SearchKind:
-        return list(SearchKind)[max(self.kindGroup.checkedId(), 0)]
+        """Anything while the box is off; otherwise the chosen card's kind."""
+        if not self.byContentCheck.isChecked():
+            return SearchKind.anything
+        return cardKinds[max(self.kindGroup.checkedId(), 0)]
 
     def setKind(self, kind: SearchKind) -> None:
-        self.cards[kind].setChecked(True)
-        self.showOptionsOf(kind)
+        """Anything turns the box off and keeps the card chosen; any other kind turns it on."""
+        if kind != SearchKind.anything:
+            self.cards[kind].setChecked(True)
+        self.byContentCheck.setChecked(kind != SearchKind.anything)
+        self.showKind()
+
+    def showKind(self) -> None:
+        for card in self.cards.values():
+            card.setEnabled(self.byContentCheck.isChecked())
+        self.showOptionsOf(self.kind())
+
+    def onByContentToggled(self, _checked: bool) -> None:
+        self.showKind()
+        self.changed.emit()
 
     def usePicture(self, picture: Path, atLeastPercent: int | None = None) -> None:
         """Look for images like `picture`; at least `atLeastPercent` alike, if given."""
@@ -115,7 +136,7 @@ class LookForSection(SearchSection):
             self.changed.emit()
 
     def onCardToggled(self, _id: int, checked: bool) -> None:
-        if checked:
+        if checked and self.byContentCheck.isChecked():
             self.showOptionsOf(self.kind())
             self.changed.emit()
 
@@ -130,7 +151,9 @@ class LookForSection(SearchSection):
                       else QSizePolicy.Policy.Ignored)
             other.setSizePolicy(policy, policy)
         self.optionsStack.setCurrentWidget(page)
-        self.optionsStack.adjustSize()
+        # Its layout sizes it to the section; adjustSize() left it at its own width
+        # once the cards had been turned off and on.
+        self.optionsStack.updateGeometry()
         self.showIndexBarIfNeeded()
 
     def showIndexBarIfNeeded(self) -> None:

@@ -2,16 +2,17 @@
 
 Cards in one exclusive QButtonGroup act as radio buttons that read better:
 the chosen one is outlined in the accent colour. A badge under the line marks
-a choice that is still being developed.
+a choice that is still being developed. A card turned off is flat and greyed,
+and the chosen one is not outlined then: none of them applies.
 """
 
 from __future__ import annotations
 
-from PySide6.QtCore import QSize, Qt
+from PySide6.QtCore import QEvent, QSize, Qt
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import QLabel, QPushButton, QSizePolicy, QVBoxLayout, QWidget
 
-from imageSearchWorkbench.ui.widgets.textTones import toneLabel
+from imageSearchWorkbench.ui.widgets.textTones import setTone, toneLabel
 
 cardStyle = """
 QPushButton#choiceCard {
@@ -23,6 +24,9 @@ QPushButton#choiceCard:checked {
     border: 2px solid palette(highlight); background: palette(alternate-base);
 }
 QPushButton#choiceCard:focus { border-color: palette(highlight); }
+QPushButton#choiceCard:disabled, QPushButton#choiceCard:checked:disabled {
+    border: 1px solid palette(mid); background: palette(window);
+}
 """
 
 
@@ -62,6 +66,12 @@ class ChoiceCard(QPushButton):
 
     def title(self) -> str:
         return self.titleLabel.text()
+
+    def changeEvent(self, event: QEvent) -> None:
+        # The accent turned off is a dark blue on dark themes: grey reads better.
+        if event.type() == QEvent.Type.EnabledChange:
+            setTone(self.badgeLabel, "accent" if self.isEnabled() else "muted")
+        super().changeEvent(event)
 
     def sizeHint(self) -> QSize:
         return self.layout().sizeHint()

@@ -43,6 +43,7 @@ def testStartSearchSendsTheParametersAndRemembersThem(qtbot, tmp_path) -> None:
 def testAProblemIsReportedNotSent(qtbot, tmp_path) -> None:
     view = makeView(qtbot)
     view.folderSection.addFolders([tmp_path])
+    view.lookForSection.byContentCheck.click()
     view.lookForSection.cards[SearchKind.description].click()
     sent: list[object] = []
     view.searchRequested.connect(sent.append)
@@ -81,6 +82,7 @@ def testEnterInFileNameContainsStartsTheSearch(qtbot, tmp_path) -> None:
 def testEnterInTheDescriptionStartsTheSearch(qtbot, tmp_path) -> None:
     view = makeView(qtbot)
     view.folderSection.addFolders([tmp_path])
+    view.lookForSection.byContentCheck.click()
     view.lookForSection.cards[SearchKind.description].click()
     view.lookForSection.descriptionPanel.queryEdit.setText("a red canoe")
 
