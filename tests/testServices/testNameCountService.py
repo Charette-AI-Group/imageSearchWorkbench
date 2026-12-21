@@ -47,7 +47,7 @@ def testMatchesAreCountedAsTheSearchMatchesThem() -> None:
 
 
 @pytest.mark.parametrize(("count", "text"), [
-    (NameCount("", 0, 1307), "Any name: all 1,307 images"),
+    (NameCount("", 0, 1307), "Left empty: all 1,307 images"),
     (NameCount("Andy", 2, 1307), "Matches 2 of 1,307 images"),
     (NameCount("Andy", 0, 1307), "Matches none of 1,307 images"),
     (NameCount(".jpg", 1307, 1307), "Matches all 1,307 images"),

@@ -16,6 +16,7 @@ from imageSearchWorkbench.services.fileNamePatternService import fileNameMatches
 from imageSearchWorkbench.ui.searchParameters import lookForSection
 from imageSearchWorkbench.ui.searchParameters.fileNameBox import nameSymbols
 from imageSearchWorkbench.ui.searchParameters.lookForSection import LookForSection
+from imageSearchWorkbench.ui.searchParameters.narrowSection import NarrowSection
 
 
 @pytest.fixture
@@ -30,6 +31,20 @@ def section(qtbot) -> LookForSection:
 def turnOn(section: LookForSection) -> None:
     """Tick Also Search by What Images Show, as a click would."""
     section.byContentCheck.click()
+
+
+def testTheStepIsMarkedOptionalAsStep3Is(qtbot, section) -> None:
+    """Left as it is - no name, the box unticked - the search lists every image."""
+    narrow = NarrowSection()
+    qtbot.addWidget(narrow)
+    assert section.hintLabel.text() == narrow.hintLabel.text() == "Optional"
+    assert section.hintLabel.foregroundRole() == narrow.hintLabel.foregroundRole()
+
+
+def testTheNameCountIsGreyNotTheBlueOfALink(section) -> None:
+    box = section.nameBox
+    assert box.countLabel.foregroundRole() == QPalette.ColorRole.PlaceholderText
+    assert box.countLabel.foregroundRole() != QPalette.ColorRole.Link  # Details' blue
 
 
 def testFileNameContainsComesFirst(section) -> None:

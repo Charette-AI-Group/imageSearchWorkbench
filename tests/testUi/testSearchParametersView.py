@@ -210,12 +210,12 @@ def testTheNameCountFollowsTheTyping(qtbot, tmp_path) -> None:
     view = makeView(qtbot)
     view.folderSection.addFolders([tmp_path])
     nameBox = view.lookForSection.nameBox
-    qtbot.waitUntil(lambda: nameBox.countLabel.text() == "Any name: all 3 images",
+    qtbot.waitUntil(lambda: nameBox.countLabel.text() == "Left empty: all 3 images",
                     timeout=5000)
 
     nameBox.setText("Andy;Andie")
 
-    assert nameBox.countLabel.text() == "Any name: all 3 images"  # still typing
+    assert nameBox.countLabel.text() == "Left empty: all 3 images"  # still typing
     qtbot.waitUntil(lambda: nameBox.countLabel.text() == "Matches 2 of 3 images",
                     timeout=5000)
     assert "(3 images)" in view.summary

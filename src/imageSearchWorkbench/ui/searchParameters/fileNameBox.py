@@ -112,7 +112,8 @@ class FileNameBox(QWidget):
         self.recentButton.setMinimumHeight(self.nameEdit.minimumHeight())
 
         self.symbolsRow = self.buildSymbolsRow()
-        self.countLabel = toneLabel("", "accent")
+        # Grey, as it is not a link: blue, beside Details, it looked like one.
+        self.countLabel = toneLabel("", "muted")
         self.countLabel.setAlignment(Qt.AlignmentFlag.AlignRight
                                      | Qt.AlignmentFlag.AlignVCenter)
 

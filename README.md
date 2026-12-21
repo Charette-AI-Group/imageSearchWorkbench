@@ -79,7 +79,9 @@ in the palette's highlight colour, and opens into its page.
   least one search folder." Under
   File Name Contains, `NameCounter` (`services/nameCountService.py`) counts the matching
   images on a thread once changes pause, reusing the folders' names for
-  `nameListLifetimeSeconds`; Enter starts the search, and **Recent** offers the names last
+  `nameListLifetimeSeconds`. The count is grey, not the blue of the Details link beside it,
+  and says "Left empty: all N images" for an empty box: steps 2 and 3 are both marked
+  Optional, as a form left as it is lists every image. Enter starts the search, and **Recent** offers the names last
   searched for (`services/recentNamesService.py`). **Start Search** checks the parameters
   (`services/searchParametersService.py`), remembers them for the next launch, and hands them
   to the results tab. A save from the earlier form of ticked sections loads as the search it

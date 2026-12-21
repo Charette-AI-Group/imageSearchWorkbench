@@ -84,11 +84,14 @@ def imagesText(count: int) -> str:
 
 
 def describeNameCount(count: NameCount) -> str:
-    """What the count under File Name Contains says: 'Matches 2 of 1,307 images'."""
+    """What the count under File Name Contains says: 'Matches 2 of 1,307 images'.
+
+    Left empty, it says so, and that every image is kept: an empty box is a search too.
+    """
     if count.total == 0:
         return "No images in the search folders"
     if not alternativesOf(count.text):
-        return "Any name: all " + imagesText(count.total)
+        return "Left empty: all " + imagesText(count.total)
     if count.matched == count.total:
         return "Matches all " + imagesText(count.total)
     if count.matched == 0:

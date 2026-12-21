@@ -59,7 +59,9 @@ class LookForSection(SearchSection):
     submitted = Signal()  # Enter in File Name Contains or the description
 
     def __init__(self, parent: QWidget | None = None) -> None:
-        super().__init__(2, "What to Look For", parent=parent)
+        # Optional as step 3 is: left as it is, the name empty and the box unticked, the
+        # search lists every image.
+        super().__init__(2, "What to Look For", "Optional", parent=parent)
         self.nameBox = FileNameBox()
         self.nameBox.textChanged.connect(self.changed)
         self.nameBox.submitted.connect(self.submitted)
