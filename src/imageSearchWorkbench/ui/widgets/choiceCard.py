@@ -2,8 +2,11 @@
 
 Cards in one exclusive QButtonGroup act as radio buttons that read better:
 the chosen one is outlined in the accent colour. A badge under the line marks
-a choice that is still being developed. A card turned off is flat and greyed,
-and the chosen one is not outlined then: none of them applies.
+a choice that is still being developed. Without one, a card is its title and
+line, unless another card in its row has a badge: then it keeps the badge's
+room empty (keepBadgeRow), so the cards in the row stay the same height. A card
+turned off is flat and greyed, and the chosen one is not outlined then: none
+of them applies.
 """
 
 from __future__ import annotations
@@ -35,7 +38,7 @@ QPushButton#choiceCard:disabled, QPushButton#choiceCard:checked:disabled {
 
 class ChoiceCard(QPushButton):
     def __init__(self, title: str, description: str, badge: str = "",
-                 parent: QWidget | None = None) -> None:
+                 keepBadgeRow: bool = False, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setObjectName("choiceCard")
         self.setCheckable(True)
@@ -55,7 +58,7 @@ class ChoiceCard(QPushButton):
         small.setPointSizeF(small.pointSizeF() * 0.85)
         self.badgeLabel.setFont(small)
         policy = self.badgeLabel.sizePolicy()
-        policy.setRetainSizeWhenHidden(True)  # cards in a row stay the same height
+        policy.setRetainSizeWhenHidden(keepBadgeRow)  # as tall as a card with a badge
         self.badgeLabel.setSizePolicy(policy)
         self.badgeLabel.setVisible(bool(badge))
 

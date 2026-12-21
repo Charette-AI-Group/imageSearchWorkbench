@@ -75,9 +75,10 @@ class LookForSection(SearchSection):
         self.cards: dict[SearchKind, ChoiceCard] = {}
         cardRow = QGridLayout()
         cardRow.setHorizontalSpacing(8)
+        badged = any(kind in comingSoon for kind in cardKinds)  # else no card has the row
         for column, kind in enumerate(cardKinds):
             card = ChoiceCard(kindLabels[kind], kindDescriptions[kind],
-                              comingSoonText if kind in comingSoon else "")
+                              comingSoonText if kind in comingSoon else "", badged)
             self.kindGroup.addButton(card, column)
             self.cards[kind] = card
             cardRow.addWidget(card, 0, column)

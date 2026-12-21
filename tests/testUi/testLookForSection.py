@@ -226,6 +226,15 @@ def testEveryKindOfSearchWorksNow(section) -> None:
     assert not any(card.badgeLabel.isVisible() for card in section.cards.values())
 
 
+def testWithNoBadgeACardIsAsTallAsItsTwoRows(section) -> None:
+    for card in section.cards.values():
+        layout = card.layout()
+        margins = layout.contentsMargins()
+        rows = (card.titleLabel.sizeHint().height() + layout.spacing()
+                + card.descriptionLabel.sizeHint().height())
+        assert card.height() == margins.top() + rows + margins.bottom()
+
+
 def testAKindStillBeingDevelopedSaysSo(qtbot, monkeypatch) -> None:
     monkeypatch.setattr(lookForSection, "comingSoon", {SearchKind.description})
     made = LookForSection()
@@ -236,6 +245,11 @@ def testAKindStillBeingDevelopedSaysSo(qtbot, monkeypatch) -> None:
     assert badges == {SearchKind.duplicates: False, SearchKind.similarTo: False,
                       SearchKind.description: True}
     assert made.cards[SearchKind.description].badgeLabel.text() == "Coming Soon"
+    # The others keep its room empty, so the row stays even.
+    heights = {card.height() for card in made.cards.values()}
+    badged = made.cards[SearchKind.description]
+    assert heights == {badged.sizeHint().height()}
+    assert badged.height() > badged.titleLabel.height() + badged.descriptionLabel.height() + 16
 
 
 def testUsingAPictureMakesTheSearchLikeAnImage(qtbot, section, tmp_path) -> None:

@@ -129,7 +129,9 @@ in the palette's highlight colour, and opens into its page.
 `imageSearchService` applies the folders, file types, File Name Contains and the
 file-modified date today, and Duplicates, Like an Image and Describe It go on from the images
 those keep (see their sections below). A kind of search still being built goes in
-`kindsNotAppliedYet`, which also puts Coming Soon on its card; none is there today. File Name
+`kindsNotAppliedYet`, which also puts Coming Soon on its card, and has the other cards keep
+that row empty so the row stays even (`ChoiceCard(keepBadgeRow=...)`). None is there today,
+so each card is just its title and line. File Name
 Contains takes `*`, `?` and `;` alternatives;
 `fileNamePatternService` turns them into regular expressions, everything else literal. Criteria it cannot apply yet are listed in
 `notAppliedYet`; take a criterion off that list when its engine lands.
