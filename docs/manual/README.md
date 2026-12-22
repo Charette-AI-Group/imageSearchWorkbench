@@ -159,7 +159,8 @@ first, which **Index Images** does.
 
 - **Right-click an image on Search Results** and choose **Find Copies of This Image** to look
   for its copies straight away: it sets **Like an Image** to that image and starts the search,
-  with the slider raised to 90 % if it was lower.
+  with the slider raised to 90 % if it was lower. After a **Duplicates** search it is not
+  offered, as each image's copies are listed with it already.
 - **A picture the app cannot read** stops the search, and a message says why.
 
 ### Describe It
@@ -237,7 +238,8 @@ anything it could not apply yet. Below it, the images it found, in folder order;
 **Duplicates** search lists them group by group instead (see [Duplicates](#duplicates)), and
 a **Like an Image** search the most alike first (see [Like an Image](#like-an-image)), and
 a **Describe It** search the best match first (see [Describe It](#describe-it)).
-Right-clicking an image offers **Find Copies of This Image**.
+Right-clicking an image offers **Open Image Location in File Explorer**, and **Find Copies of
+This Image** unless the search was **Duplicates** (see [Like an Image](#like-an-image)).
 The tab only ever shows the search that **Search Parameters** asks for. Change anything there
 after a search, such as a folder, the name to look for or a filter, and the results are
 cleared, summary and all; a search still running is stopped. The status bar adds *search
@@ -280,6 +282,10 @@ search folders clears the tab too.
   Windows refuses the rename (the image is open in another program, say), a message explains why.
 - **Double-click** an image, or select it and press Enter, to open it in the program Windows
   uses for that kind of file. Set that program in Windows Settings > Apps > Default apps.
+- **Right-click** an image and choose **Open Image Location in File Explorer** to open the
+  folder it is in, with the image selected, as File Explorer's own **Open file location** does:
+  to move it, copy it, or delete a copy you do not want. An image moved or deleted since the
+  search cannot be shown, and a message says so.
 - **Many results come in pages of 500**, like the results of a web search. Under the images, a
   row of page buttons says which images the page holds (*Images 501–1,000 of 2,345*) and takes you
   to another page: click a page number, or **‹ Previous** and **Next ›**. The page you are on is

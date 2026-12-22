@@ -109,7 +109,14 @@ in the palette's highlight colour, and opens into its page.
   pages, on the status bar. The scroll bar's arrow and page
   steps are snapped to the start of an image (`FilmStrip.onScrollAction`, `snappedStep`);
   the wheel and slider drags stay per-pixel. Double-clicking opens an image in the
-  system's default viewer. Names can be edited (click the selected image's name, or F2):
+  system's default viewer, and its right-click menu offers Open Image Location in File
+  Explorer and, unless the results are listed by group (Duplicates), Find Copies of This
+  Image (`ui/searchResults/imageActions.py`). Handing an image to Windows is
+  `services/fileOpenService.py`: the viewer through `QDesktopServices`, File Explorer through
+  the shell's `SHOpenFolderAndSelectItems` (by `ctypes`, on a `TaskRunner` thread with COM
+  set up for the call; `explorer.exe /select` opened the folder with nothing selected);
+  either says what it did or raises `OpenFailure`, whose message goes to a dialog. Names can
+  be edited (click the selected image's name, or F2):
   `ui/widgets/filmStripDelegate.py` draws the cells and hosts a `FileNameEditor`
   (`ui/widgets/fileNameEditor.py`) that edits the name without its extension and checks it
   live against the folder's names (`services/renameService.py`, read by a `TaskRunner`

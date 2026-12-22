@@ -106,7 +106,7 @@ def testDoubleClickOpensTheImageInTheDefaultViewer(qtbot, views, tmp_path, monke
     (image,) = makeImages(tmp_path, "a.png")
     opened: list[str] = []
     monkeypatch.setattr(
-        "imageSearchWorkbench.ui.searchResults.searchResultsView.QDesktopServices.openUrl",
+        "imageSearchWorkbench.services.fileOpenService.QDesktopServices.openUrl",
         lambda url: opened.append(url.toLocalFile()) or True,
     )
     view = makeView(qtbot, views)
@@ -126,7 +126,7 @@ def testDoubleClickOpensTheImageInTheDefaultViewer(qtbot, views, tmp_path, monke
 def testAnImageGoneSinceTheSearchIsAFailureWithAReason(qtbot, views, tmp_path) -> None:
     view = makeView(qtbot, views)
     with qtbot.waitSignal(view.errorMessage) as failure:
-        view.openImage(tmp_path / "deleted.jpg")
+        view.imageActions.openImage(tmp_path / "deleted.jpg")
     assert failure.args[0] == "Open Image"
     assert "no longer there" in failure.args[1]
 
@@ -134,12 +134,12 @@ def testAnImageGoneSinceTheSearchIsAFailureWithAReason(qtbot, views, tmp_path) -
 def testNoViewerIsAFailureWithAReason(qtbot, views, tmp_path, monkeypatch) -> None:
     (image,) = makeImages(tmp_path, "a.png")
     monkeypatch.setattr(
-        "imageSearchWorkbench.ui.searchResults.searchResultsView.QDesktopServices.openUrl",
+        "imageSearchWorkbench.services.fileOpenService.QDesktopServices.openUrl",
         lambda url: False,
     )
     view = makeView(qtbot, views)
     with qtbot.waitSignal(view.errorMessage) as failure:
-        view.openImage(image)
+        view.imageActions.openImage(image)
     assert "Default apps" in failure.args[1]
 
 
@@ -717,17 +717,18 @@ def testASearchThatCannotRunGoesToADialog(qtbot, views, tmp_path) -> None:
     assert "The search could not run." in view.summaryLabel.text()
 
 
-def testRightClickingAnImageOffersToFindItsCopies(qtbot, views, tmp_path) -> None:
+def testRightClickingAnImageOffersToFindItsCopiesAndItsLocation(qtbot, views, tmp_path) -> None:
     makeImages(tmp_path, "a.png", "b.png")
     view = makeView(qtbot, views)
     view.showSearch(withFolder(tmp_path))
     waitForSearch(qtbot, view)
     strip = view.filmStrip
 
-    menu = view.stripMenu(strip.visualItemRect(strip.item(1)).center())
+    menu = view.imageActions.menuAt(strip.visualItemRect(strip.item(1)).center())
 
-    assert [action.text() for action in menu.actions()] == ["Find Copies of This Image"]
+    assert [action.text() for action in menu.actions()] == [
+        "Find Copies of This Image", "Open Image Location in File Explorer"]
     with qtbot.waitSignal(view.findCopiesRequested) as asked:
         menu.actions()[0].trigger()
     assert asked.args == [tmp_path / "b.png"]
-    assert view.stripMenu(QPoint(-5, -5)) is None  # not on an image: no menu
+    assert view.imageActions.menuAt(QPoint(-5, -5)) is None  # not on an image: no menu

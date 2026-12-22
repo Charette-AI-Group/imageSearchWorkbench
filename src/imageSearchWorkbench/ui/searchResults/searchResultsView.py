@@ -35,10 +35,10 @@ groups whole: an image left with no copy in the search folders goes too.
 A Like an Image search lists the most alike first, and each name says how
 alike (98 % alike). After a search by what images show - Duplicates, Like an
 Image or Describe It - each name is followed by the file's size, as File
-Explorer gives it (2,457 KB), which helps tell copies apart. Right-clicking an
-image offers Find Copies of This Image, which the window hands to the Search
-Parameters tab to search for at once. A search that could not run - its
-picture unreadable, say - is a failure, so its reason goes to a dialog.
+Explorer gives it (2,457 KB), which helps tell copies apart. Double-clicking an
+image, and its right-click menu, are imageActions.py. A search that could not
+run - its picture unreadable, say - is a failure, so its reason goes to a
+dialog.
 
 A name edited in the strip is renamed here, on a background task, since a
 slow drive should not freeze the window. A rename that fails is a failure,
@@ -51,9 +51,9 @@ import copy
 import html
 from pathlib import Path
 
-from PySide6.QtCore import QPoint, Qt, QUrl, Signal
-from PySide6.QtGui import QDesktopServices, QImage, QShowEvent
-from PySide6.QtWidgets import QBoxLayout, QHBoxLayout, QLabel, QMenu, QVBoxLayout, QWidget
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QImage, QShowEvent
+from PySide6.QtWidgets import QBoxLayout, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from imageSearchWorkbench import appConfig
 from imageSearchWorkbench.models.searchOutcome import SearchOutcome
@@ -82,12 +82,11 @@ from imageSearchWorkbench.services.searchWorkers import (
     ThumbnailLoader,
 )
 from imageSearchWorkbench.ui.searchResults import resultsSummary
+from imageSearchWorkbench.ui.searchResults.imageActions import ImageActions
 from imageSearchWorkbench.ui.searchResults.resultsSummary import foldersClearedText, noSearchYet
 from imageSearchWorkbench.ui.widgets.filmStrip import FilmStrip
 from imageSearchWorkbench.ui.widgets.pageBar import PageBar
 from imageSearchWorkbench.ui.widgets.reportingView import ReportingView
-
-findCopiesText = "Find Copies of This Image"
 
 
 class SearchResultsView(ReportingView):
@@ -133,13 +132,15 @@ class SearchResultsView(ReportingView):
             appConfig.thumbnailMemoryMegabytes * 1024 * 1024 // 4,
         )
         self.filmStrip.setObjectName("filmStrip")
-        self.filmStrip.imageActivated.connect(self.openImage)
         self.filmStrip.thumbnailsWanted.connect(self.onThumbnailsWanted)
         self.filmStrip.renameRequested.connect(self.renameImage)
         self.filmStrip.renameAbandoned.connect(self.onRenameAbandoned)
         self.filmStrip.viewChanged.connect(self.onViewChanged)
-        self.filmStrip.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
-        self.filmStrip.customContextMenuRequested.connect(self.onStripMenuRequested)
+        # Listed by group, a Duplicates search shows each image's copies already.
+        self.imageActions = ImageActions(self.filmStrip, lambda: bool(self.groupOf), self)
+        self.imageActions.findCopiesRequested.connect(self.findCopiesRequested)
+        self.imageActions.statusMessage.connect(self.reportStatus)
+        self.imageActions.errorMessage.connect(self.reportError)
         self.filmStrip.hide()
         self.pageBar = PageBar()
         self.pageBar.setObjectName("pageBar")
@@ -399,6 +400,7 @@ class SearchResultsView(ReportingView):
         """Called as the app closes: threads must end before the interpreter does."""
         self.stopWorkers()
         self.renames.shutDown(waitMilliseconds)
+        self.imageActions.shutDown(waitMilliseconds)
         self.filmStrip.shutDown(waitMilliseconds)
         for worker in list(self.retiredWorkers):
             worker.wait(waitMilliseconds)
@@ -424,40 +426,6 @@ class SearchResultsView(ReportingView):
     def outcomeHtml(self, outcome: SearchOutcome) -> str:
         return resultsSummary.outcomeHtml(outcome, len(self.found), bool(self.groupOf),
                                           self.takenOff, self.alone)
-
-    # -------------------------------------------------------------- menu --
-
-    def stripMenu(self, point: QPoint) -> QMenu | None:
-        """The right-click menu for the image at `point`, in the strip's viewport; None if none."""
-        path = self.filmStrip.imagePath(self.filmStrip.indexAt(point).row())
-        if path is None:
-            return None
-        menu = QMenu(self)
-        menu.addAction(findCopiesText, lambda: self.findCopiesRequested.emit(path))
-        return menu
-
-    def onStripMenuRequested(self, point: QPoint) -> None:
-        menu = self.stripMenu(point)
-        if menu is not None:
-            menu.exec(self.filmStrip.viewport().mapToGlobal(point))
-            menu.deleteLater()
-
-    # -------------------------------------------------------------- open --
-
-    def openImage(self, path: Path) -> None:
-        """Hand the image to whatever the system opens that kind of file with."""
-        if not path.is_file():
-            self.reportError("Open Image", f"The image is no longer there:\n\n{path}\n\n"
-                             "It may have been moved or deleted since the search. "
-                             "Run the search again to refresh the results.")
-            return
-        if QDesktopServices.openUrl(QUrl.fromLocalFile(str(path))):
-            self.reportStatus(f"Opened {path.name} in your default viewer.")
-        else:
-            self.reportError("Open Image", f"No program opened the image:\n\n{path}\n\n"
-                             "Check that a default app is set for "
-                             f"{path.suffix or 'this kind of'} files in Windows Settings "
-                             "> Apps > Default apps.")
 
     # ------------------------------------------------------------ rename --
 
