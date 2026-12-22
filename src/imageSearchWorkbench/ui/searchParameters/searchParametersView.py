@@ -260,6 +260,16 @@ class SearchParametersView(ReportingView):
         self.usePicture(picture, SimilarityCriteria().thresholdPercent)
         self.onStartSearch()
 
+    def onImageDeleted(self, image: Path) -> None:
+        """Deleted from the Search Results tab: the counts here are one less."""
+        self.folderSection.counter.imageDeleted(image)
+        self.nameCounter.imageDeleted(image)
+        self.lookForSection.indexBar.imagesChanged()
+
+    def onImageRotated(self) -> None:
+        """Rotated on the Search Results tab: as a changed file, it is to be indexed again."""
+        self.lookForSection.indexBar.imagesChanged()
+
     def dragEnterEvent(self, event: QDragEnterEvent) -> None:
         if droppedPicture(event.mimeData()) is not None:
             event.acceptProposedAction()

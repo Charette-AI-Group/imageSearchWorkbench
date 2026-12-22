@@ -180,6 +180,16 @@ class NameCounter(QObject):
         self.worker.finished.connect(self.onWorkerFinished)
         self.worker.start()
 
+    def imageDeleted(self, image: Path) -> None:
+        """An image in the search folders was deleted: count again, without its name."""
+        if self.names is None or image.name not in self.names:
+            return
+        self.names = list(self.names)  # a worker may be going through the old list
+        self.names.remove(image.name)
+        if self.lastCount is not None and self.key == self.namesKey:
+            self.lastCount = None
+            self.start()
+
     def onCounted(self, result: CountResult) -> None:
         if result.key != self.key:
             return  # the folders changed while it counted

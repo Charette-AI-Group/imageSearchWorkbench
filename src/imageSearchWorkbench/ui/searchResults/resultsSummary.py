@@ -12,11 +12,14 @@ from __future__ import annotations
 import html
 
 from imageSearchWorkbench.models.searchOutcome import SearchOutcome
+from imageSearchWorkbench.services.keptResultsService import TakenOff
 from imageSearchWorkbench.services.searchOutcomeText import (
+    deletedNote,
     describeHint,
     groupsHint,
     leftOutNotes,
     likeHint,
+    noneLeftAfterDeleting,
     noneLeftStatus,
     notRunText,
     openHint,
@@ -47,6 +50,11 @@ def noneLeftHtml(found: int) -> str:
     return clearedHtml(noneLeftStatus(found), "looks in the folders listed now.")
 
 
+def allDeletedHtml(inGroups: bool) -> str:
+    """In place of a search whose images were all deleted, or left with no copy."""
+    return clearedHtml(noneLeftAfterDeleting(inGroups), "looks in the folders as they are now.")
+
+
 changedHtml = clearedHtml(
     "The search parameters have changed since the last search, so its results were cleared.",
     "searches as the Search Parameters tab is set now.")
@@ -58,14 +66,17 @@ def summaryHtml(criteriaLines: list[str], footer: str) -> str:
     return f"<b>Searching for</b><ul>{items}</ul>{footer}"
 
 
-def outcomeHtml(outcome: SearchOutcome, found: int, inGroups: bool, takenOff: int,
-                alone: int) -> str:
+def outcomeHtml(outcome: SearchOutcome, found: int, inGroups: bool, takenOff: TakenOff) -> str:
     """How the search went; `found` is how many images are listed now, after any taken off."""
     if outcome.failure:
         return f"<b>{notRunText}</b><br>" + html.escape(outcome.failure).replace("\n", "<br>")
     parts = [f"<b>{html.escape(outcomeStatus(outcome, found))}</b>"]
-    if takenOff:
-        parts.append("<i>" + html.escape(takenOffNote(takenOff, alone, found)) + "</i>")
+    if takenOff.withFolders:
+        parts.append("<i>" + html.escape(takenOffNote(
+            takenOff.withFolders, takenOff.aloneAfterFolders, found)) + "</i>")
+    if takenOff.deleted:
+        parts.append("<i>" + html.escape(deletedNote(
+            takenOff.deleted, takenOff.aloneAfterDeleting, found)) + "</i>")
     if found:
         hints = (groupsHint if inGroups
                  else likeHint(outcome) if outcome.reference is not None

@@ -14,18 +14,20 @@ have changed meanwhile.
 from __future__ import annotations
 
 import os
-import time
 from pathlib import Path
+
+from imageSearchWorkbench.services.changeFile.fileChange import (
+    ChangeRefused,
+    changing,
+    describeFailure,
+    whenFree,
+)
 
 forbiddenCharacters = '\\/:*?"<>|'
 reservedNames = frozenset({"CON", "PRN", "AUX", "NUL",
                            *(f"COM{number}" for number in range(1, 10)),
                            *(f"LPT{number}" for number in range(1, 10))})
 maxNameLength = 255
-# A file held open for a moment (a thumbnail being read, a sync client, a virus
-# scan) refuses to be renamed; it is tried again this often before giving up.
-renameAttempts = 6
-renamePauseSeconds = 0.1
 
 
 def splitName(path: Path) -> tuple[str, str]:
@@ -81,33 +83,14 @@ def renameFile(path: Path, newStem: str) -> Path:
     sameFile = os.path.normcase(str(target)) == os.path.normcase(str(path))
     if not sameFile and target.exists():
         raise FileExistsError(f"{target.name} already exists in this folder.")
-    for attempt in range(1, renameAttempts + 1):
-        try:
-            path.rename(target)
-            return target
-        except PermissionError:
-            if attempt == renameAttempts:
-                raise
-            time.sleep(renamePauseSeconds)  # on the rename's own thread, never the window's
+    with changing:
+        whenFree(lambda: path.rename(target))
     return target
 
 
 def describeRenameError(error: Exception, path: Path, newStem: str) -> str:
     """The whole story for the failure dialog: what was tried, why it failed, what to do."""
-    newName = newStem + path.suffix
     if isinstance(error, (ValueError, FileExistsError)):
-        reason = str(error)
-        advice = "Choose another name."
-    elif isinstance(error, FileNotFoundError):
-        reason = "The file is no longer there."
-        advice = ("It may have been moved, renamed or deleted since the search. "
-                  "Run the search again to refresh the results.")
-    elif isinstance(error, PermissionError):
-        reason = "Windows did not allow it."
-        advice = ("If the image is open in another program, close it and try again. "
-                  "Otherwise check that you may change files in this folder.")
-    else:
-        reason = getattr(error, "strerror", None) or str(error)
-        advice = "Try again, or rename the file in File Explorer."
-    return (f"{path.name} could not be renamed to {newName}.\n\n{reason}\n\n{advice}\n\n"
-            f"Folder: {path.parent}")
+        error = ChangeRefused(str(error), "Choose another name.")
+    return describeFailure(f"{path.name} could not be renamed to {newStem + path.suffix}.",
+                           path, error, "rename the file in File Explorer")

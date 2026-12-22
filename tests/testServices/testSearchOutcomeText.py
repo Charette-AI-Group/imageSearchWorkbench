@@ -6,6 +6,8 @@ from pathlib import Path
 
 from imageSearchWorkbench.models.searchOutcome import SearchOutcome
 from imageSearchWorkbench.services.searchOutcomeText import (
+    deletedNote,
+    deletedStatus,
     describeHint,
     leftOutNotes,
     noneLeftStatus,
@@ -90,6 +92,16 @@ def testASizeIsGivenAsFileExplorerGivesIt() -> None:
     assert sizeText(1025) == "2 KB"
     assert sizeText(2_516_582) == "2,458 KB"  # 2,457.6 KB
     assert sizeText(26_214_400) == "25,600 KB"  # 25 MB, still in KB
+
+
+def testImagesDeletedAreSaidWithTheirLoneCopies() -> None:
+    assert deletedNote(1, 0, 7) == "1 was moved to the Recycle Bin; 7 left."
+    assert deletedNote(2, 1, 12) == (
+        "2 were moved to the Recycle Bin, and 1 image with no copy left was taken off the "
+        "list too; 12 left.")
+    assert deletedStatus("a.jpg") == "Moved a.jpg to the Recycle Bin."
+    assert deletedStatus("a.jpg", "b.jpg") == (
+        "Moved a.jpg to the Recycle Bin, and took b.jpg off the list, as it has no copy left.")
 
 
 def testTheStatusBarSaysHowManyWereTakenOffAndHowManyAreLeft() -> None:

@@ -161,3 +161,17 @@ def testWithDescribeItTheBoxOffersTheTextHalfToo(qtbot, bar, monkeypatch, tmp_pa
     assert asked == [list(bar.indexer.model.text.files())] and not bar.indexer.isBusy()
     bar.setWanted(True, withText=False)  # Duplicates again: no text half needed
     assert "text half" not in bar.coverageLabel.text()
+
+
+def testImagesRotatedOrDeletedAreCountedAgainOnceTheBoxIsOnScreen(qtbot, bar, tmp_path) -> None:
+    bar.setFolder(pictures(tmp_path))
+    waitForCount(qtbot, bar)
+    bar.show()
+    bar.hide()  # its tab is behind the results
+    (tmp_path / "0.png").unlink()
+
+    bar.imagesChanged()
+    assert "2 images" in bar.coverageLabel.text()
+
+    bar.show()
+    assert "1 image " in waitForCount(qtbot, bar)

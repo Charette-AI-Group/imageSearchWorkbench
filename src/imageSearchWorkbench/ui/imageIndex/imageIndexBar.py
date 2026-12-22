@@ -17,7 +17,7 @@ from __future__ import annotations
 import dataclasses
 
 from PySide6.QtCore import Signal
-from PySide6.QtGui import QFont
+from PySide6.QtGui import QFont, QShowEvent
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
@@ -140,6 +140,16 @@ class ImageIndexBar(QFrame):
     def setFolder(self, folder: FolderCriteria) -> None:
         """The search folders as the form has them now; the count follows when shown."""
         self.folder = dataclasses.replace(folder, folders=list(folder.folders))
+        self.countIfOutOfDate()
+
+    def imagesChanged(self) -> None:
+        """Images were rotated or deleted: count again, now if on screen, else once it is."""
+        self.countedFolder = None
+        if self.isVisible():
+            self.countIfOutOfDate()
+
+    def showEvent(self, event: QShowEvent) -> None:
+        super().showEvent(event)
         self.countIfOutOfDate()
 
     def countIfOutOfDate(self) -> None:

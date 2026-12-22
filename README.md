@@ -110,8 +110,13 @@ in the palette's highlight colour, and opens into its page.
   steps are snapped to the start of an image (`FilmStrip.onScrollAction`, `snappedStep`);
   the wheel and slider drags stay per-pixel. Double-clicking opens an image in the
   system's default viewer, and its right-click menu offers Open Image Location in File
-  Explorer and, unless the results are listed by group (Duplicates), Find Copies of This
-  Image (`ui/searchResults/imageActions.py`). Handing an image to Windows is
+  Explorer, Rotate Left, Rotate Right, Delete (Move to Recycle Bin) and, unless the results
+  are listed by group (Duplicates), Find Copies of This Image
+  (`ui/searchResults/imageActions.py`, which also renames). It runs each on a `TaskRunner`
+  thread and tells the results view what became of the file (`renamed`, `rotated`,
+  `deleted`), which keeps its list true and passes deletions and rotations on, so the counts
+  on Search Parameters follow. Changing files is described
+  [below](#rotating-and-deleting-images). Handing an image to Windows is
   `services/fileOpenService.py`: the viewer through `QDesktopServices`, File Explorer through
   the shell's `SHOpenFolderAndSelectItems` (by `ctypes`, on a `TaskRunner` thread with COM
   set up for the call; `explorer.exe /select` opened the folder with nothing selected);
@@ -120,8 +125,8 @@ in the palette's highlight colour, and opens into its page.
   `ui/widgets/filmStripDelegate.py` draws the cells and hosts a `FileNameEditor`
   (`ui/widgets/fileNameEditor.py`) that edits the name without its extension and checks it
   live against the folder's names (`services/renameService.py`, read by a `TaskRunner`
-  from `services/backgroundTask.py`). The results view does the rename itself in the
-  background and reports a refusal in a dialog. The summary's layout is
+  from `services/backgroundTask.py`). A refused rename is reported in a dialog. The
+  summary's layout is
   `ui/searchResults/resultsSummary.py`. Results belong to the search that found them:
   the Search Parameters view sends the form after every change (`parametersChanged`), and
   the window hands it to the results view (`setForm`). Unless the form asks for the same
@@ -276,6 +281,32 @@ counted in `notDescribed`; a missing text half or one that cannot start sets `fa
 - **Tests** stand a word-to-direction embedder in for the text half
   (`tests/testServices/testDescribeItSearch.py`), and check the tokenizer on a hand-made
   vocabulary (`testClipTokenizer.py`).
+
+## Rotating and deleting images
+
+`services/changeFile/` changes image files. `fileChange.py` is what every change shares,
+renaming included: they take turns (`changing`), a file in use for a moment is tried again
+(`whenFree`), new contents are written beside the file and swapped in whole
+(`replaceContents`, with `ReplaceFileW`, which keeps the creation date and permissions), and
+`describeFailure` words the dialog. Refusals are `ChangeRefused(reason, advice)`.
+
+`rotateService.rotateFile(path, right)` loses nothing, so how depends on the format, read from
+the file's first bytes:
+
+| Format | How | Why |
+|--------|-----|-----|
+| JPEG | The EXIF orientation tag (`jpegOrientation.py`), and the XMP copy of it if there is one | Saving the pixels again would compress them again |
+| TIFF | The pixels, inside the file (`tiffPixels.py`); only the entries about them change | Windows shows TIFFs without regard to the tag, and Qt would drop the EXIF data. Uncompressed, single-page only |
+| PNG, BMP | Read, turned and saved again by Qt; a PNG's EXIF chunk is put back | Neither loses anything when saved |
+
+`tiffDirectory.py` reads and sets tags in a TIFF, which is also what EXIF data is. Turned pixels
+are read back and compared with the original's before the file is replaced. `canRotate` goes by
+the extension alone, for the menu.
+
+`recycleService.recycleFile` uses `QFile.moveToTrash`, which refuses, rather than deletes, where
+there is no Recycle Bin. Tests never reach the real one: `conftest.py` stands a folder in for it.
+Of a Duplicates group, an image left with no copy goes off the list, by the same rules as when a
+folder is removed (`keptResultsService.keepAllBut`).
 
 ## Splash screen
 

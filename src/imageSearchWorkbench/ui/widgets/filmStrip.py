@@ -269,6 +269,15 @@ class FilmStrip(QListWidget):
             item.setData(pathRole, str(path))
             item.setToolTip(str(path))
 
+    def refreshImage(self, row: int, detail: str = "") -> None:
+        """The file at `row` was changed: read its picture again, the old one staying until
+        then, and write `detail` after its name."""
+        item = self.item(row)
+        if item is not None:
+            item.setData(detailRole, detail)
+            self.loaded.pop(row, None)
+            self.requestVisibleThumbnails()
+
     # ---------------------------------------------------------- renaming --
 
     def edit(self, index: QModelIndex | QPersistentModelIndex,

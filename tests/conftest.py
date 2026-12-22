@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication
 
 from imageSearchWorkbench import appConfig
+from imageSearchWorkbench.services.changeFile import recycleService
 
 
 @pytest.fixture(scope="session")
@@ -24,6 +27,20 @@ def isolatedSettings(tmp_path, monkeypatch):
     monkeypatch.setattr(appConfig, "legacySettingsFiles", [])
     monkeypatch.setattr(appConfig, "modelsDir", tmp_path / "models")
     monkeypatch.setattr(appConfig, "imageIndexDir", tmp_path / "imageIndex")
+
+
+@pytest.fixture(autouse=True)
+def recycled(tmp_path_factory, monkeypatch) -> list[Path]:
+    """Keep tests out of the real Recycle Bin: what was sent goes to a folder instead."""
+    sent: list[Path] = []
+
+    def sendToBin(path: Path) -> bool:
+        path.rename(tmp_path_factory.mktemp("bin") / path.name)
+        sent.append(path)
+        return True
+
+    monkeypatch.setattr(recycleService, "sendToBin", sendToBin)
+    return sent
 
 
 @pytest.fixture(autouse=True)

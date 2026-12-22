@@ -148,6 +148,29 @@ def takenOffStatus(dropped: int, alone: int, left: int) -> str:
             f"search results; {left:,} left.")
 
 
+def deletedNote(deleted: int, alone: int, left: int) -> str:
+    """Images moved to the Recycle Bin since the search, and copies left with no copy."""
+    note = f"{deleted:,} {'was' if deleted == 1 else 'were'} moved to the Recycle Bin"
+    if alone:
+        note += (f", and {plural(alone, 'image')} with no copy left "
+                 f"{'was' if alone == 1 else 'were'} taken off the list too")
+    return f"{note}; {left:,} left."
+
+
+def deletedStatus(name: str, alone: str = "") -> str:
+    """The status bar's news of an image deleted; `alone` is the last copy of it, if one was
+    left by itself, and so taken off the list of duplicates."""
+    news = f"Moved {name} to the Recycle Bin"
+    return (f"{news}, and took {alone} off the list, as it has no copy left." if alone
+            else f"{news}.")
+
+
+def noneLeftAfterDeleting(inGroups: bool) -> str:
+    """The last image listed, or the last with a copy, was deleted: the results go."""
+    what = "No image found has a copy left" if inGroups else "No image found is left"
+    return f"{what}, so the search results were cleared."
+
+
 def noneLeftStatus(found: int) -> str:
     """The search folders changed and none of the `found` images is in them: the results go."""
     if found == 1:

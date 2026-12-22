@@ -66,6 +66,9 @@ class MainWindow(QMainWindow):
         # Right-click > Find Copies of This Image: a Like an Image search, run at once.
         self.searchResultsView.findCopiesRequested.connect(
             self.searchParametersView.findCopiesOf)
+        # Images deleted or rotated there change what is counted here.
+        self.searchResultsView.imageDeleted.connect(self.searchParametersView.onImageDeleted)
+        self.searchResultsView.imageRotated.connect(self.searchParametersView.onImageRotated)
         self.setCentralWidget(self.tabWidget)
 
     def onFormChanged(self, parameters: SearchParameters) -> None:

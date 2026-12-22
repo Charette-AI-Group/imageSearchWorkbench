@@ -195,7 +195,7 @@ def testAFileHeldOpenForAMomentIsTriedAgain(tmp_path, monkeypatch) -> None:
         return realRename(self, target)
 
     monkeypatch.setattr(Path, "rename", busyAtFirst)
-    monkeypatch.setattr("imageSearchWorkbench.services.renameService.renamePauseSeconds", 0)
+    monkeypatch.setattr("imageSearchWorkbench.services.changeFile.fileChange.pauseSeconds", 0)
 
     assert renameFile(path, "Beach") == tmp_path / "Beach.jpg"
     assert (tmp_path / "Beach.jpg").exists()
@@ -208,7 +208,7 @@ def testAFileHeldOpenForGoodGivesUp(tmp_path, monkeypatch) -> None:
         raise PermissionError("in use")
 
     monkeypatch.setattr(Path, "rename", alwaysBusy)
-    monkeypatch.setattr("imageSearchWorkbench.services.renameService.renamePauseSeconds", 0)
+    monkeypatch.setattr("imageSearchWorkbench.services.changeFile.fileChange.pauseSeconds", 0)
 
     with pytest.raises(PermissionError):
         renameFile(path, "Beach")

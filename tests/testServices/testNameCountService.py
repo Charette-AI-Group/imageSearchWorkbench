@@ -125,3 +125,14 @@ def testTypingWhileTheNamesAreListedCountsTheLatestText(qtbot, counter, tmp_path
     qtbot.waitUntil(lambda: bool(counted) and counted[-1].text == "Gr?y", timeout=5000)
     assert counted[-1] == NameCount("Gr?y", 2, 3)
     qtbot.waitUntil(lambda: not counter.isCounting(), timeout=5000)
+
+
+def testAnImageDeletedIsNotCountedAnyMore(qtbot, counter, tmp_path, monkeypatch) -> None:
+    touch(tmp_path / "a.jpg", tmp_path / "b.jpg")
+    waitForCount(qtbot, counter, criteria(tmp_path), "a")
+    monkeypatch.setattr(service, "listImageNames", None)  # the names kept are enough
+
+    with qtbot.waitSignal(counter.counted, timeout=5000) as counted:
+        counter.imageDeleted(tmp_path / "a.jpg")
+
+    assert counted.args == [NameCount("a", 0, 1)]

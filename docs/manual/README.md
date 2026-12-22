@@ -104,8 +104,9 @@ is, such as *Group 5 of 120, copy 2 of 3*, and after its name, how big the file 
 *2,458 KB*: a copy saved smaller, or at a lower quality, is often the smaller file. Every other
 group is shaded so you can see where one ends and the next begins. The status bar says the same of the image in view. A group's first
 copy is simply the first in folder order: it is not necessarily the original. The app deletes
-nothing. Open, compare and rename the copies as usual, and delete the ones you do not want in
-File Explorer.
+nothing by itself. Open, compare and rename the copies as usual, and to delete one you do not
+want, right-click it and choose **Delete (Move to Recycle Bin)**. Once only one image of a group
+is left, it has no copy any more, so it goes off the list too; its file stays where it is.
 
 The slider sets how alike copies must be; the **Method**, under **More Options**, how they are
 compared:
@@ -238,7 +239,8 @@ anything it could not apply yet. Below it, the images it found, in folder order;
 **Duplicates** search lists them group by group instead (see [Duplicates](#duplicates)), and
 a **Like an Image** search the most alike first (see [Like an Image](#like-an-image)), and
 a **Describe It** search the best match first (see [Describe It](#describe-it)).
-Right-clicking an image offers **Open Image Location in File Explorer**, and **Find Copies of
+Right-clicking an image offers **Open Image Location in File Explorer**, **Rotate Left**,
+**Rotate Right** and **Delete (Move to Recycle Bin)**, all described below, and **Find Copies of
 This Image** unless the search was **Duplicates** (see [Like an Image](#like-an-image)).
 The tab only ever shows the search that **Search Parameters** asks for. Change anything there
 after a search, such as a folder, the name to look for or a filter, and the results are
@@ -284,8 +286,28 @@ search folders clears the tab too.
   uses for that kind of file. Set that program in Windows Settings > Apps > Default apps.
 - **Right-click** an image and choose **Open Image Location in File Explorer** to open the
   folder it is in, with the image selected, as File Explorer's own **Open file location** does:
-  to move it, copy it, or delete a copy you do not want. An image moved or deleted since the
-  search cannot be shown, and a message says so.
+  to move or copy it, for example. An image moved or deleted since the search cannot be shown,
+  and a message says so.
+- **Rotate** an image that lies on its side: right-click it and choose **Rotate Left** or **Rotate
+  Right**, for a quarter turn. This changes the file on the drive, so the image is the right way up
+  in other programs too. No quality is lost, however often you rotate, and the date taken and
+  camera details stay. To undo a rotation, rotate the other way. **JPEG**, **TIFF**, **PNG** and
+  **BMP** images can be rotated; for other types the two commands are gray, as saving a WebP again
+  would lose quality, and the app cannot save GIF or HEIC. A few files are refused with a message
+  that says why, such as a TIFF that is compressed or has several pages, or a file marked
+  read-only.
+  - A JPEG is turned by a note in the file that says which way up it goes, as cameras do it.
+    File Explorer, Windows Photos and web browsers go by it; a few old programs do not, and show
+    the photo as it was.
+  - The file's **Date modified** becomes today, which matters if you search by that date. The
+    image also has to be indexed again for **Describe It** and **AI Image Embeddings**: click
+    **Index Images**.
+  - Rotating one copy but not the other can keep **Duplicates** from matching them next time.
+- **Delete** an image: right-click it and choose **Delete (Move to Recycle Bin)**. It goes at once,
+  without asking, as you can bring it back: open the **Recycle Bin**, right-click the image and
+  choose **Restore**. The next image takes its place here. The app never deletes an image for good:
+  where there is no Recycle Bin, as on a network drive or a USB stick, it leaves the image alone
+  and a message says so. An image open in another program has to be closed there first.
 - **Many results come in pages of 500**, like the results of a web search. Under the images, a
   row of page buttons says which images the page holds (*Images 501–1,000 of 2,345*) and takes you
   to another page: click a page number, or **‹ Previous** and **Next ›**. The page you are on is

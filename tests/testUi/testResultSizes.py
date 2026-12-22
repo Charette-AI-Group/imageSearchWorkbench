@@ -82,7 +82,7 @@ def testARenamedImageKeepsItsSize(qtbot, view, tmp_path) -> None:
     old = view.filmStrip.imagePath(0)
     size = detailOf(view, 0)
 
-    view.renameImage(0, "renamed")
+    view.imageActions.renameImage(0, "renamed")
     qtbot.waitUntil(lambda: view.filmStrip.imagePath(0).stem == "renamed", timeout=5000)
 
     new = view.filmStrip.imagePath(0)

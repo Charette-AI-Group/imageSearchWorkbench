@@ -6,6 +6,7 @@ from pathlib import Path
 
 from imageSearchWorkbench.models.searchParameters import SearchKind, SearchParameters
 from imageSearchWorkbench.services.keptResultsService import (
+    keepAllBut,
     keepCovered,
     nearestKept,
     stillAnswers,
@@ -53,6 +54,16 @@ def testADuplicateLeftWithNoCopyGoesToo(tmp_path) -> None:
 
     assert kept.found == [a2, a3] and kept.groupOf == [1, 1]
     assert (kept.dropped, kept.alone) == (1, 1)
+
+
+def testAnImageDeletedTakesItsLastCopyOffTheList() -> None:
+    a, b, c, d, e = (Path(f"{name}.jpg") for name in "abcde")
+
+    pair = keepAllBut(a, [a, b, c, d, e], [1, 1, 2, 2, 2], [])
+    three = keepAllBut(d, [a, b, c, d, e], [1, 1, 2, 2, 2], [])
+
+    assert (pair.found, pair.groupOf, pair.alone) == ([c, d, e], [1, 1, 1], 1)
+    assert (three.found, three.groupOf, three.alone) == ([a, b, c, e], [1, 1, 2, 2], 0)
 
 
 def testTheImageInViewIsFoundAgainOrTheNextOneStillThere() -> None:

@@ -192,7 +192,7 @@ def testRenamingAnImageRenamesItsFileAndShowsTheNewName(qtbot, views, tmp_path) 
     view = searchedFolder(qtbot, views, tmp_path)
 
     with qtbot.waitSignal(view.statusMessage, check_params_cb=lambda m: m.startswith("Renamed")):
-        view.renameImage(0, "Sunset")
+        view.imageActions.renameImage(0, "Sunset")
 
     assert (tmp_path / "Sunset.png").exists() and not (tmp_path / "IMG_1.png").exists()
     assert view.filmStrip.item(0).text() == "Sunset.png"
@@ -204,7 +204,7 @@ def testARenameThatFailsIsAFailureWithAReason(qtbot, views, tmp_path) -> None:
     (tmp_path / "Sunset.png").write_bytes(b"made meanwhile")
 
     with qtbot.waitSignal(view.errorMessage) as failure:
-        view.renameImage(0, "Sunset")
+        view.imageActions.renameImage(0, "Sunset")
 
     title, message = failure.args
     assert title == "Rename Image"
@@ -299,7 +299,7 @@ def testARenameOnALaterPageIsKeptWhenThePageIsShownAgain(
     choosePage(qtbot, view, 2)
 
     with qtbot.waitSignal(view.statusMessage, check_params_cb=lambda m: m.startswith("Renamed")):
-        view.renameImage(1, "Sunset")  # e.png, the second on page 2
+        view.imageActions.renameImage(1, "Sunset")  # e.png, the second on page 2
 
     assert view.found[4] == tmp_path / "Sunset.png"
     assert view.thumbnailLoader.images[1] == tmp_path / "Sunset.png"  # read from there now
@@ -547,7 +547,7 @@ def testARenameFindsItsImageAfterOthersWereTakenOff(qtbot, views, tmp_path) -> N
     view = searchOf(qtbot, views, tmp_path / "A", tmp_path / "B")
     view.keepFolders([tmp_path / "B"])  # b1 moves from 1 to 0
 
-    view.onRenamed(1, 0, b1, tmp_path / "B" / "Sunset.png")  # asked before, at its old place
+    view.onRenamed(b1, tmp_path / "B" / "Sunset.png")  # asked for at its old place
 
     assert view.found[0] == tmp_path / "B" / "Sunset.png"
 
@@ -726,7 +726,7 @@ def testRightClickingAnImageOffersToFindItsCopiesAndItsLocation(qtbot, views, tm
 
     menu = view.imageActions.menuAt(strip.visualItemRect(strip.item(1)).center())
 
-    assert [action.text() for action in menu.actions()] == [
+    assert [action.text() for action in menu.actions()[:2]] == [
         "Find Copies of This Image", "Open Image Location in File Explorer"]
     with qtbot.waitSignal(view.findCopiesRequested) as asked:
         menu.actions()[0].trigger()

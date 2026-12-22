@@ -130,3 +130,16 @@ def testShuttingDownEndsTheThreads(qtbot, request, tmp_path) -> None:
     counter.shutDown(5000)
 
     assert all(worker.isFinished() for worker in counter.retired)
+
+
+def testAnImageDeletedIsOneFewerWhereItWasWithoutCountingAgain(qtbot, request, tmp_path) -> None:
+    makeFiles(tmp_path / "A", "a.jpg", "b.png")
+    makeFiles(tmp_path / "B", "c.jpg")
+    counter = makeCounter(qtbot, request)
+    counter.want([tmp_path, tmp_path / "A", tmp_path / "B"], criteria())
+    qtbot.waitUntil(lambda: len(counter.results) == 3, timeout=5000)
+
+    counter.imageDeleted(tmp_path / "A" / "b.png")
+
+    assert [counter.resultFor(folder).byType for folder in (
+        tmp_path, tmp_path / "A", tmp_path / "B")] == [{"jpg": 2}, {"jpg": 1}, {"jpg": 1}]

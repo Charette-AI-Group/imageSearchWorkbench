@@ -9,8 +9,7 @@ The search and the thumbnails each run on their own thread (services/
 searchWorkers.py). Thumbnails are read when the strip asks for them, which is
 when they are on screen or about to be. A new search stops the previous one; results from a worker
 that is no longer current are dropped, so a slow old search can never paint
-over a newer one. Double-clicking an image opens it in the system's default
-viewer.
+over a newer one.
 
 Every image found is kept (paths only, up to appConfig.maxListedResults), but
 the strip shows one page of appConfig.imagesPerPage at a time, so it stays
@@ -35,14 +34,14 @@ groups whole: an image left with no copy in the search folders goes too.
 A Like an Image search lists the most alike first, and each name says how
 alike (98 % alike). After a search by what images show - Duplicates, Like an
 Image or Describe It - each name is followed by the file's size, as File
-Explorer gives it (2,457 KB), which helps tell copies apart. Double-clicking an
-image, and its right-click menu, are imageActions.py. A search that could not
-run - its picture unreadable, say - is a failure, so its reason goes to a
+Explorer gives it (2,457 KB), which helps tell copies apart. A search that could
+not run - its picture unreadable, say - is a failure, so its reason goes to a
 dialog.
 
-A name edited in the strip is renamed here, on a background task, since a
-slow drive should not freeze the window. A rename that fails is a failure,
-so it goes to a dialog with the reason; a name given up on is only noted.
+What can be done with an image - opening, renaming, rotating or deleting it - is
+imageActions.py. It says here what became of the file, and the results follow:
+the new name, the picture and size as they are now, or one image fewer, by the
+same rules as when a folder is removed.
 """
 
 from __future__ import annotations
@@ -59,9 +58,8 @@ from imageSearchWorkbench import appConfig
 from imageSearchWorkbench.models.searchOutcome import SearchOutcome
 from imageSearchWorkbench.models.searchParameters import SearchParameters
 from imageSearchWorkbench.services import keptResultsService, searchParametersService
-from imageSearchWorkbench.services.backgroundTask import TaskRunner
 from imageSearchWorkbench.services.duplicates import groupLabels
-from imageSearchWorkbench.services.renameService import describeRenameError, renameFile
+from imageSearchWorkbench.services.keptResultsService import TakenOff
 from imageSearchWorkbench.services.resultPagesService import (
     clampPage,
     describePage,
@@ -71,6 +69,8 @@ from imageSearchWorkbench.services.resultPagesService import (
 )
 from imageSearchWorkbench.services.searchOutcomeText import (
     alikeCaption,
+    deletedStatus,
+    noneLeftAfterDeleting,
     noneLeftStatus,
     outcomeStatus,
     sizeText,
@@ -81,6 +81,7 @@ from imageSearchWorkbench.services.searchWorkers import (
     StoppableWorker,
     ThumbnailLoader,
 )
+from imageSearchWorkbench.services.statusText import joinStatus
 from imageSearchWorkbench.ui.searchResults import resultsSummary
 from imageSearchWorkbench.ui.searchResults.imageActions import ImageActions
 from imageSearchWorkbench.ui.searchResults.resultsSummary import foldersClearedText, noSearchYet
@@ -93,6 +94,9 @@ class SearchResultsView(ReportingView):
     tabTitle = "Search Results"
     # An image the user wants the copies of, from the strip's right-click menu.
     findCopiesRequested = Signal(Path)
+    # An image's file was moved to the Recycle Bin, or rotated, from here.
+    imageDeleted = Signal(Path)
+    imageRotated = Signal()
     # Search Again, in place of results cleared as the search parameters changed.
     searchAgainRequested = Signal()
 
@@ -103,7 +107,6 @@ class SearchResultsView(ReportingView):
         # Stopped workers are kept referenced until their threads have ended.
         self.retiredWorkers: list[StoppableWorker] = []
         self.criteriaLines: list[str] = []  # what the search shown asked for
-        self.renames = TaskRunner(self)
         self.found: list[Path] = []  # every image the search listed, in order
         self.groupOf: list[int] = []  # Duplicates: the group of each image found
         self.alike: list[int] = []  # Like an Image: how alike each image found is, in %
@@ -112,8 +115,7 @@ class SearchResultsView(ReportingView):
         self.outcome: SearchOutcome | None = None  # what the search reported
         self.asked: SearchParameters | None = None  # the search shown, as it was asked for
         self.folders: list[Path] = []  # the search folders now; may have lost some since
-        self.takenOff = 0  # images taken off with their folders since the search
-        self.alone = 0  # Duplicates: images taken off as their copies were
+        self.takenOff = TakenOff()  # images taken off the results since the search
         self.emptyStatus = ""  # with the results cleared: why, for the bar on coming back
 
         self.summaryLabel = QLabel(noSearchYet)
@@ -133,12 +135,13 @@ class SearchResultsView(ReportingView):
         )
         self.filmStrip.setObjectName("filmStrip")
         self.filmStrip.thumbnailsWanted.connect(self.onThumbnailsWanted)
-        self.filmStrip.renameRequested.connect(self.renameImage)
-        self.filmStrip.renameAbandoned.connect(self.onRenameAbandoned)
         self.filmStrip.viewChanged.connect(self.onViewChanged)
         # Listed by group, a Duplicates search shows each image's copies already.
         self.imageActions = ImageActions(self.filmStrip, lambda: bool(self.groupOf), self)
         self.imageActions.findCopiesRequested.connect(self.findCopiesRequested)
+        self.imageActions.renamed.connect(self.onRenamed)
+        self.imageActions.rotated.connect(self.onRotated)
+        self.imageActions.deleted.connect(self.onDeleted)
         self.imageActions.statusMessage.connect(self.reportStatus)
         self.imageActions.errorMessage.connect(self.reportError)
         self.filmStrip.hide()
@@ -184,7 +187,7 @@ class SearchResultsView(ReportingView):
         self.outcome = None
         self.asked = copy.deepcopy(parameters)  # whatever happens to the form later
         self.folders = list(parameters.folder.folders)
-        self.takenOff = self.alone = 0
+        self.takenOff = TakenOff()
         self.emptyStatus = ""
         self.showPage(1)
         self.setSummary("<i>Searching...</i>")
@@ -209,7 +212,7 @@ class SearchResultsView(ReportingView):
             self.reportError("Start Search", outcome.failure)
         if self.asked is not None and self.folders != self.asked.folder.folders:
             # Folders were removed while it searched: their images never show.
-            self.takenOff, self.alone = self.keepCovered()
+            self.takenOff = TakenOff(*self.keepCovered())
             if not self.found:
                 self.emptyResults(resultsSummary.noneLeftHtml(len(outcome.images)),
                                   noneLeftStatus(len(outcome.images)))
@@ -321,7 +324,7 @@ class SearchResultsView(ReportingView):
         self.sizes = {}
         self.outcome = self.asked = None
         self.folders = []
-        self.takenOff = self.alone = 0
+        self.takenOff = TakenOff()
         self.showPage(1)  # an empty strip, hidden, and no page buttons
         self.summaryLabel.setText(summary)
         self.emptyStatus = status
@@ -358,8 +361,8 @@ class SearchResultsView(ReportingView):
         viewed = self.filmStrip.viewed[0] if self.filmStrip.viewed else 0
         start = pageSlice(self.page, appConfig.imagesPerPage).start + viewed
         anchor = keptResultsService.nearestKept(before, self.found, start)
-        self.takenOff += dropped
-        self.alone += alone
+        self.takenOff.withFolders += dropped
+        self.takenOff.aloneAfterFolders += alone
         if self.outcome is not None:
             self.setSummary(self.outcomeHtml(self.outcome))
         self.reportStatus(takenOffStatus(dropped, alone, len(self.found)))
@@ -377,6 +380,7 @@ class SearchResultsView(ReportingView):
         """Show the page holding image `index` of all found, scrolled to it."""
         perPage = appConfig.imagesPerPage
         self.showPage(index // perPage + 1)
+        self.layout().activate()  # the summary may have grown a line: the strip's size is final
         self.filmStrip.scrollToRow(index % perPage)
 
     def isSearching(self) -> bool:
@@ -399,7 +403,6 @@ class SearchResultsView(ReportingView):
     def shutDown(self, waitMilliseconds: int) -> None:
         """Called as the app closes: threads must end before the interpreter does."""
         self.stopWorkers()
-        self.renames.shutDown(waitMilliseconds)
         self.imageActions.shutDown(waitMilliseconds)
         self.filmStrip.shutDown(waitMilliseconds)
         for worker in list(self.retiredWorkers):
@@ -425,39 +428,59 @@ class SearchResultsView(ReportingView):
 
     def outcomeHtml(self, outcome: SearchOutcome) -> str:
         return resultsSummary.outcomeHtml(outcome, len(self.found), bool(self.groupOf),
-                                          self.takenOff, self.alone)
+                                          self.takenOff)
 
-    # ------------------------------------------------------------ rename --
+    # ------------------------------------------------------ changed files --
 
-    def renameImage(self, row: int, newStem: str) -> None:
-        """Rename the image at `row` to `newStem`, keeping its extension."""
-        path = self.filmStrip.imagePath(row)
-        if path is None:
-            return
-        index = pageSlice(self.page, appConfig.imagesPerPage).start + row  # in all found
-        self.reportStatus(f"Renaming {path.name}...")
-        self.renames.run(lambda: renameFile(path, newStem),
-                         lambda renamed: self.onRenamed(index, row, path, renamed),
-                         lambda error: self.onRenameFailed(path, newStem, error))
+    def placeOf(self, image: Path) -> tuple[int, int]:
+        """Where `image` is in all found, and its row in the strip; -1 where it is not."""
+        if image not in self.found:
+            return -1, -1  # these results are not the ones it was in, or it was taken off
+        index = self.found.index(image)
+        row = index - pageSlice(self.page, appConfig.imagesPerPage).start
+        return index, row if self.filmStrip.imagePath(row) == image else -1
 
-    def onRenamed(self, index: int, row: int, old: Path, new: Path) -> None:
+    def onRenamed(self, old: Path, new: Path) -> None:
         """Keep the new name everywhere the old one is held: a page shown again shows it."""
-        if not (index < len(self.found) and self.found[index] == old):
-            # Images were taken off meanwhile, so it has moved; find it if it is still there.
-            index = self.found.index(old) if old in self.found else -1
+        index, row = self.placeOf(old)
         if index >= 0:
             self.found[index] = new
         if old in self.sizes:  # the same file, under its new name
             self.sizes[new] = self.sizes.pop(old)
-        if self.filmStrip.imagePath(row) == old:  # still the same page of the same results
+        if row >= 0:
             self.filmStrip.setImagePath(row, new)
             if self.thumbnailLoader is not None:  # its picture may be read again later
                 self.thumbnailLoader.replaceImage(row, new)
         if new != old:
             self.reportStatus(f"Renamed {old.name} to {new.name}.")
 
-    def onRenameFailed(self, path: Path, newStem: str, error: Exception) -> None:
-        self.reportError("Rename Image", describeRenameError(error, path, newStem))
+    def onRotated(self, image: Path, size: int) -> None:
+        """Show the image as its file is now, and the file's size if sizes are shown."""
+        if image in self.sizes:
+            self.sizes[image] = size
+        _index, row = self.placeOf(image)
+        self.filmStrip.refreshImage(row, sizeText(size) if image in self.sizes else "")
+        self.imageRotated.emit()
 
-    def onRenameAbandoned(self, problem: str) -> None:
-        self.reportStatus(f"Not renamed: {problem}")
+    def onDeleted(self, image: Path) -> None:
+        """Take the image off the results: the one after it is shown in its place, if any."""
+        self.imageDeleted.emit(image)
+        index, _row = self.placeOf(image)
+        if index < 0:
+            self.reportStatus(deletedStatus(image.name))
+            return
+        before, inGroups = self.found, bool(self.groupOf)
+        kept = keptResultsService.keepAllBut(image, self.found, self.groupOf, self.alike)
+        self.found, self.groupOf, self.alike = kept.found, kept.groupOf, kept.alike
+        if not self.found:
+            self.emptyResults(resultsSummary.allDeletedHtml(inGroups), joinStatus(
+                deletedStatus(image.name), noneLeftAfterDeleting(inGroups)))
+            return
+        self.takenOff.deleted += 1
+        self.takenOff.aloneAfterDeleting += kept.alone
+        alone = set(before) - set(self.found) - {image} if kept.alone else set()
+        self.setSummary(self.outcomeHtml(self.outcome))
+        self.showImage(keptResultsService.nearestKept(before, self.found, index))
+        viewed = self.filmStrip.rowsInView() if self.isVisible() else None
+        self.reportStatus(joinStatus(deletedStatus(image.name, *(each.name for each in alone)),
+                                     self.viewText(*viewed) if viewed else ""))

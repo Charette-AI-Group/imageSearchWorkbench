@@ -17,7 +17,7 @@ from PySide6.QtCore import QObject, Signal
 
 from imageSearchWorkbench.models.folderImageCount import CountCriteria, FolderImageCount
 from imageSearchWorkbench.services.folderCheckService import folderExists
-from imageSearchWorkbench.services.imageSearchService import candidateFiles
+from imageSearchWorkbench.services.imageSearchService import candidateFiles, imagesStillIn
 from imageSearchWorkbench.services.searchWorkers import StoppableWorker
 
 logger = logging.getLogger(__name__)
@@ -135,6 +135,17 @@ class FolderCounter(QObject):
         if count.complete and count.criteria == self.criteria:
             self.results[str(count.folder)] = count
             self.counted.emit(count)
+
+    def imageDeleted(self, image: Path) -> None:
+        """One image fewer in each folder counted that holds it, without counting again."""
+        extension = image.suffix.lower().lstrip(".")
+        for count in self.results.values():
+            if count.byType.get(extension) and imagesStillIn(
+                    [image], [count.folder], count.criteria.includeSubfolders):
+                count.byType[extension] -= 1
+                if not count.byType[extension]:
+                    del count.byType[extension]
+                self.counted.emit(count)
 
     def retire(self) -> None:
         if self.worker is not None:
