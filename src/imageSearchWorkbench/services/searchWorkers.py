@@ -63,6 +63,9 @@ class SearchWorker(StoppableWorker):
                                                      self.searchProgress.emit)
         else:
             outcome = imageSearchService.findImages(self.parameters, self.shouldStop)
+        if self.parameters.kind != SearchKind.anything:
+            # What the images show was compared: their sizes help tell copies apart.
+            outcome.fileSizes = imageSearchService.fileSizes(outcome.images, self.shouldStop)
         self.searchFinished.emit(outcome)
 
 

@@ -100,8 +100,9 @@ filter narrow it as they narrow any search.
 
 On **Search Results** the copies come one after the other, group by group, and images with no
 copy are not listed. Under each image, before its name, it says which group and which copy it
-is, such as *Group 5 of 120, copy 2 of 3*, and every other group is shaded so you can see where
-one ends and the next begins. The status bar says the same of the image in view. A group's first
+is, such as *Group 5 of 120, copy 2 of 3*, and after its name, how big the file is, such as
+*2,458 KB*: a copy saved smaller, or at a lower quality, is often the smaller file. Every other
+group is shaded so you can see where one ends and the next begins. The status bar says the same of the image in view. A group's first
 copy is simply the first in folder order: it is not necessarily the original. The app deletes
 nothing. Open, compare and rename the copies as usual, and delete the ones you do not want in
 File Explorer.
@@ -254,7 +255,10 @@ images found are in the search folders now, so the search results were cleared*.
 search folders clears the tab too.
 
 - **Every image is as wide as the panel**, one under the other, with its file name underneath.
-  Scroll down to go through them. Each image is fitted to a 4:3 frame, never taller than the
+  After a search by what images show (**Also Search by What Images Show** ticked: **Duplicates**,
+  **Like an Image** or **Describe It**), the name is followed by the file's size, as File
+  Explorer's **Size** column gives it, such as *IMG_2041.jpg · 2,458 KB*. Scroll down to go
+  through them. Each image is fitted to a 4:3 frame, never taller than the
   panel, so a whole picture is always in view; portrait pictures sit in the middle of theirs.
   Widening the window widens the images.
 - **Step through the images with the scroll bar.** Its up and down arrows move exactly one image,

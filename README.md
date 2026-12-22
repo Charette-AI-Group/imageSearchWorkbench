@@ -206,7 +206,10 @@ applies, then compares the images it keeps, each with every other:
 The outcome lists the images group by group with `SearchOutcome.groupOf` beside them.
 `SearchResultsView` keeps that list parallel to the images found, writes
 `groupLabels.captionAt` before each name (`captionRole` in `filmStripDelegate.py`), shades
-every other group (`shadedRole`), counts by group in the status bar, and when folders are
+every other group (`shadedRole`), writes the file's size after each name (`detailRole`: for
+every search by what images show, `SearchWorker` reads `SearchOutcome.fileSizes` with
+`imageSearchService.fileSizes` once the search is done, and `sizeText` gives it in KB as
+File Explorer does), counts by group in the status bar, and when folders are
 removed keeps groups whole with `keepGroups` (an image left with no copy goes too). Its result
 wording is in `services/searchOutcomeText.py`. While hashes are read, `searchProgress` puts
 the count in the summary and status bar.

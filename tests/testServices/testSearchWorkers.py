@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from searchFixtures import makeImages, withFolder
+from searchFixtures import likeSearch, makeImages, makePicture, saveCopy, withFolder
 
 from imageSearchWorkbench.services.searchWorkers import SearchWorker, ThumbnailLoader, loadThumbnail
 
@@ -44,6 +44,20 @@ def testTheSearchWorkerReportsTheOutcome(qtbot, tmp_path) -> None:
     worker.wait(5000)
 
     assert result.args[0].images == images
+    assert result.args[0].fileSizes == {}  # sizes only come with a search by what images show
+
+
+def testASearchByWhatImagesShowGivesEachImagesSize(qtbot, tmp_path) -> None:
+    picture = makePicture(tmp_path / "picture.jpg", seed=1)
+    copy = saveCopy(picture, tmp_path / "folder" / "copy.jpg", scale=0.5)
+    worker = SearchWorker(likeSearch(tmp_path / "folder", picture))
+
+    with qtbot.waitSignal(worker.searchFinished, timeout=5000) as result:
+        worker.start()
+    worker.wait(5000)
+
+    assert result.args[0].images == [copy]
+    assert result.args[0].fileSizes == {copy: copy.stat().st_size}
 
 
 def startLoader(qtbot, images) -> tuple[ThumbnailLoader, list[tuple]]:

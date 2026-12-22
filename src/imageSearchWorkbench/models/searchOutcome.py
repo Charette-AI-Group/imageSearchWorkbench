@@ -38,6 +38,10 @@ class SearchOutcome:
     # best match first; matchedCount is how many are listed.
     query: str = ""
 
+    # Duplicates, Like an Image and Describe It: each listed image's size in bytes, as its
+    # folder gives it, written after its name; an image that could not be read has none.
+    fileSizes: dict[Path, int] = field(default_factory=dict)
+
     # Duplicates, Like an Image and Describe It: the images compared, and those left out.
     compared: int = 0
     notDescribed: int = 0  # by AI: left out, as not described yet

@@ -66,6 +66,20 @@ def isInFolder(image: Path, folder: Path, includeSubfolders: bool) -> bool:
     return keyIsIn(folderKey(image.parent), folderKey(folder), includeSubfolders)
 
 
+def fileSizes(images: list[Path], shouldStop: Callable[[], bool] = lambda: False,
+              ) -> dict[Path, int]:
+    """Each image's size in bytes; one that cannot be read, gone since, say, is left out."""
+    sizes: dict[Path, int] = {}
+    for image in images:
+        if shouldStop():
+            break
+        try:
+            sizes[image] = image.stat().st_size
+        except OSError:
+            continue
+    return sizes
+
+
 def imagesStillIn(images: list[Path], folders: list[Path], includeSubfolders: bool) -> list[Path]:
     """The `images` that one of `folders` still holds, in their order.
 

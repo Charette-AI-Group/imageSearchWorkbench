@@ -172,3 +172,22 @@ def testImagesStillInTheFoldersLeftKeepTheirOrder(tmp_path) -> None:
     assert search.imagesStillIn([a, b, c], [tmp_path / "A"], includeSubfolders=True) == [a, c]
     assert search.imagesStillIn([a, b, c], [tmp_path / "A"], includeSubfolders=False) == [a]
     assert search.imagesStillIn([a, b, c], [], includeSubfolders=True) == []
+
+
+def testEachImagesSizeIsReadAndOneGoneIsLeftOut(tmp_path) -> None:
+    small, large = tmp_path / "small.jpg", tmp_path / "large.jpg"
+    small.write_bytes(b"x" * 10)
+    large.write_bytes(b"x" * 5000)
+
+    sizes = search.fileSizes([small, tmp_path / "gone.jpg", large])
+
+    assert sizes == {small: 10, large: 5000}
+
+
+def testReadingSizesStopsWhenAsked(tmp_path) -> None:
+    images = [tmp_path / f"{number}.jpg" for number in range(3)]
+    for image in images:
+        image.write_bytes(b"x")
+    asked = iter([False, True])
+
+    assert search.fileSizes(images, lambda: next(asked)) == {images[0]: 1}

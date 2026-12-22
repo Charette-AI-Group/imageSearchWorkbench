@@ -10,6 +10,7 @@ from imageSearchWorkbench.services.searchOutcomeText import (
     leftOutNotes,
     noneLeftStatus,
     outcomeStatus,
+    sizeText,
     takenOffNote,
     takenOffStatus,
 )
@@ -80,6 +81,15 @@ def testCopiesLeftAloneAreSaidWithThoseTakenOff() -> None:
     assert takenOffNote(1, 2, 4) == (
         "1 was taken off with folders removed from the search folders, and 2 images with "
         "no copy left in the rest were taken off too; 4 left.")
+
+
+def testASizeIsGivenAsFileExplorerGivesIt() -> None:
+    assert sizeText(0) == "0 KB"
+    assert sizeText(1) == "1 KB"  # rounded up, never to nothing
+    assert sizeText(1024) == "1 KB"
+    assert sizeText(1025) == "2 KB"
+    assert sizeText(2_516_582) == "2,458 KB"  # 2,457.6 KB
+    assert sizeText(26_214_400) == "25,600 KB"  # 25 MB, still in KB
 
 
 def testTheStatusBarSaysHowManyWereTakenOffAndHowManyAreLeft() -> None:

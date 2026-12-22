@@ -62,12 +62,13 @@ from imageSearchWorkbench.ui.widgets.filmStripDelegate import (
     FilmStripDelegate,
     captionRole,
     cellPadding,
+    detailRole,
     pathRole,
     shadedRole,
 )
 
-__all__ = ["FilmStrip", "captionRole", "cellPadding", "feedTileSize", "fitTile", "pathRole",
-           "shadedRole", "snappedStep", "thumbnailSize"]
+__all__ = ["FilmStrip", "captionRole", "cellPadding", "detailRole", "feedTileSize", "fitTile",
+           "pathRole", "shadedRole", "snappedStep", "thumbnailSize"]
 
 labelLines = 1
 feedAspect = 3 / 4  # height over width of a feed frame: most photographs are 4:3
@@ -226,10 +227,11 @@ class FilmStrip(QListWidget):
     # ------------------------------------------------------------ images --
 
     def setImages(self, images: list[Path], captions: list[str] | None = None,
-                  shaded: list[bool] | None = None) -> None:
+                  shaded: list[bool] | None = None, details: list[str] | None = None) -> None:
         """Show `images` with a placeholder each, until setThumbnail brings the picture.
 
-        `captions` are written before the names, and `shaded` cells are tinted.
+        `captions` are written before the names, `details` after them, and
+        `shaded` cells are tinted.
         """
         self.clear()
         self.loaded.clear()
@@ -240,6 +242,8 @@ class FilmStrip(QListWidget):
                 item.setData(captionRole, captions[row])
             if shaded:
                 item.setData(shadedRole, shaded[row])
+            if details:
+                item.setData(detailRole, details[row])
             item.setToolTip(str(path))
             item.setTextAlignment(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop)
             item.setFlags(item.flags() | Qt.ItemFlag.ItemIsEditable)

@@ -23,6 +23,11 @@ def alikeCaption(percent: int) -> str:
     return f"{percent} % alike"
 
 
+def sizeText(size: int) -> str:
+    """A file's size as File Explorer's Size column gives it: in whole KB, rounded up."""
+    return f"{-(-size // 1024):,} KB"
+
+
 def plural(count: int, word: str, many: str | None = None) -> str:
     return f"{count:,} {word if count == 1 else many or word + 's'}"
 

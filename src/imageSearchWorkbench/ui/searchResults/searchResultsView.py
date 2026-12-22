@@ -33,10 +33,12 @@ is shaded, and the status bar counts by group. Taking images off keeps the
 groups whole: an image left with no copy in the search folders goes too.
 
 A Like an Image search lists the most alike first, and each name says how
-alike (98 % alike). Right-clicking an image offers Find Copies of This Image,
-which the window hands to the Search Parameters tab to search for at once. A
-search that could not run - its picture unreadable, say - is a failure, so
-its reason goes to a dialog.
+alike (98 % alike). After a search by what images show - Duplicates, Like an
+Image or Describe It - each name is followed by the file's size, as File
+Explorer gives it (2,457 KB), which helps tell copies apart. Right-clicking an
+image offers Find Copies of This Image, which the window hands to the Search
+Parameters tab to search for at once. A search that could not run - its
+picture unreadable, say - is a failure, so its reason goes to a dialog.
 
 A name edited in the strip is renamed here, on a background task, since a
 slow drive should not freeze the window. A rename that fails is a failure,
@@ -71,6 +73,7 @@ from imageSearchWorkbench.services.searchOutcomeText import (
     alikeCaption,
     noneLeftStatus,
     outcomeStatus,
+    sizeText,
     takenOffStatus,
 )
 from imageSearchWorkbench.services.searchWorkers import (
@@ -105,6 +108,7 @@ class SearchResultsView(ReportingView):
         self.found: list[Path] = []  # every image the search listed, in order
         self.groupOf: list[int] = []  # Duplicates: the group of each image found
         self.alike: list[int] = []  # Like an Image: how alike each image found is, in %
+        self.sizes: dict[Path, int] = {}  # by what images show: each file's size, in bytes
         self.page = 1
         self.outcome: SearchOutcome | None = None  # what the search reported
         self.asked: SearchParameters | None = None  # the search shown, as it was asked for
@@ -175,6 +179,7 @@ class SearchResultsView(ReportingView):
         self.found = []
         self.groupOf = []
         self.alike = []
+        self.sizes = {}
         self.outcome = None
         self.asked = copy.deepcopy(parameters)  # whatever happens to the form later
         self.folders = list(parameters.folder.folders)
@@ -198,6 +203,7 @@ class SearchResultsView(ReportingView):
         self.found = list(outcome.images)
         self.groupOf = list(outcome.groupOf)
         self.alike = list(outcome.alike)
+        self.sizes = dict(outcome.fileSizes)
         if outcome.failure:
             self.reportError("Start Search", outcome.failure)
         if self.asked is not None and self.folders != self.asked.folder.folders:
@@ -229,15 +235,17 @@ class SearchResultsView(ReportingView):
         rows = pageSlice(self.page, perPage)
         images = self.found[rows] if count else []
         self.stopThumbnails()  # its rows were the last page's
+        captions = shaded = details = None
         if self.groupOf and images:
             onPage = range(rows.start, rows.start + len(images))
-            self.filmStrip.setImages(images, groupLabels.captionsFor(self.groupOf, onPage),
-                                     groupLabels.shadedRows(self.groupOf[rows]))
+            captions = groupLabels.captionsFor(self.groupOf, onPage)
+            shaded = groupLabels.shadedRows(self.groupOf[rows])
         elif self.alike and images:
-            self.filmStrip.setImages(images, [alikeCaption(percent)
-                                              for percent in self.alike[rows]])
-        else:
-            self.filmStrip.setImages(images)
+            captions = [alikeCaption(percent) for percent in self.alike[rows]]
+        if self.sizes:
+            details = [sizeText(self.sizes[image]) if image in self.sizes else ""
+                       for image in images]
+        self.filmStrip.setImages(images, captions, shaded, details)
         self.filmStrip.scrollToTop()
         self.filmStrip.setVisible(bool(images))
         if count > 1:
@@ -309,6 +317,7 @@ class SearchResultsView(ReportingView):
         self.found = []
         self.groupOf = []
         self.alike = []
+        self.sizes = {}
         self.outcome = self.asked = None
         self.folders = []
         self.takenOff = self.alone = 0
@@ -470,6 +479,8 @@ class SearchResultsView(ReportingView):
             index = self.found.index(old) if old in self.found else -1
         if index >= 0:
             self.found[index] = new
+        if old in self.sizes:  # the same file, under its new name
+            self.sizes[new] = self.sizes.pop(old)
         if self.filmStrip.imagePath(row) == old:  # still the same page of the same results
             self.filmStrip.setImagePath(row, new)
             if self.thumbnailLoader is not None:  # its picture may be read again later
