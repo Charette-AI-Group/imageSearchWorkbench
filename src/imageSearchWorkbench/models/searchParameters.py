@@ -39,6 +39,7 @@ class SearchKind(StrEnum):
 class SimilarityMethod(StrEnum):
     perceptualHash = "perceptualHash"
     aiEmbedding = "aiEmbedding"
+    croppedCopy = "croppedCopy"  # Like an Image only: what a print or a crop was made from
 
 
 @dataclass

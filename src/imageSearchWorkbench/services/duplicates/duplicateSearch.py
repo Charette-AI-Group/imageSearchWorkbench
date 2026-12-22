@@ -5,7 +5,7 @@ types, File Name Contains, the modified dates - and lists those with at least
 one copy among them, group by group (duplicateGroups.py).
 
 By Perceptual Hash, each image is read once to work out its hash, on several
-threads; the hashes are kept (hashStore.py), so the next search reads only
+threads (pictureReading.py); the hashes are kept (hashStore.py), so the next search reads only
 new or changed images. By AI Image Embeddings it uses the image index's
 vector for each whole picture, so it reads no pictures at all; images not
 described yet are left out, and the outcome says how many.
@@ -16,10 +16,7 @@ search cuts it short. `onProgress` gets a line of news now and then.
 
 from __future__ import annotations
 
-import logging
-import time
 from collections.abc import Callable
-from concurrent.futures import Future, ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 import numpy as np
@@ -31,15 +28,11 @@ from imageSearchWorkbench.models.searchParameters import SearchParameters, Simil
 from imageSearchWorkbench.services.duplicates import duplicateGroups
 from imageSearchWorkbench.services.duplicates.hashStore import HashStore, storeFileName
 from imageSearchWorkbench.services.duplicates.perceptualHash import PictureHash, hashImage
+from imageSearchWorkbench.services.duplicates.pictureReading import keptOrRead
 from imageSearchWorkbench.services.imageIndex import modelFiles
 from imageSearchWorkbench.services.imageIndex.imageFiles import fileKey
 from imageSearchWorkbench.services.imageIndex.indexStore import IndexStore, indexPath
 from imageSearchWorkbench.services.imageSearchService import matchingEntries, notAppliedYet
-
-logger = logging.getLogger(__name__)
-
-progressSeconds = 0.25  # how often onProgress hears how the reading goes
-saveEvery = 200  # hashes kept between saves: a stopped search loses no more
 
 
 def noNews(_line: str) -> None:
@@ -115,42 +108,9 @@ def hashesOf(stamps: list[FileStamp], shouldStop: Callable[[], bool],
     """Each image's hash by fileKey (None: not a picture), read where not kept; None if stopped."""
     store = HashStore(appConfig.imageIndexDir / storeFileName)
     try:
-        hashes = store.known(stamps)
-        toRead = [stamp for stamp in stamps if fileKey(stamp.path) not in hashes]
-        if toRead and readHashes(toRead, hashes, store, shouldStop, onProgress) is None:
-            return None
-        return hashes
+        return keptOrRead(stamps, store, hashImage, shouldStop, onProgress)
     finally:
         store.close()
-
-
-def readHashes(toRead: list[FileStamp], hashes: dict[str, PictureHash | None],
-               store: HashStore,
-               shouldStop: Callable[[], bool], onProgress: Callable[[str], None]) -> bool | None:
-    """Read and keep the hashes of `toRead`, several at once; None if stopped."""
-    lastNews = 0.0
-    with ThreadPoolExecutor(max_workers=appConfig.indexThreads) as pool:
-        futures: dict[Future[PictureHash | None], FileStamp] = {
-            pool.submit(hashImage, stamp.path): stamp for stamp in toRead}
-        for done, future in enumerate(as_completed(futures), start=1):
-            if shouldStop():
-                pool.shutdown(cancel_futures=True)
-                store.save()
-                return None
-            stamp = futures[future]
-            try:
-                value = future.result()
-            except Exception:  # noqa: BLE001 - one bad file must not end the search
-                logger.exception("Could not hash %s", stamp.path)
-                continue  # not kept, so it is tried again next time
-            hashes[fileKey(stamp.path)] = value
-            store.put(stamp, value)
-            if done % saveEvery == 0:
-                store.save()
-            if time.monotonic() - lastNews >= progressSeconds or done == len(toRead):
-                lastNews = time.monotonic()
-                onProgress(f"Reading images: {done:,} of {len(toRead):,}")
-    return True
 
 
 def readableHashes(

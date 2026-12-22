@@ -249,5 +249,6 @@ def testOnlySearchesComparingWhatImagesShowNeedThemDescribed() -> None:
     assert not needsImageIndex(SearchKind.duplicates, byHash)
     assert needsImageIndex(SearchKind.duplicates, byAi)
     assert not needsImageIndex(SearchKind.similarTo, byHash)
+    assert not needsImageIndex(SearchKind.similarTo, SimilarityMethod.croppedCopy)
     assert needsImageIndex(SearchKind.similarTo, byAi)
     assert needsImageIndex(SearchKind.description, byHash)

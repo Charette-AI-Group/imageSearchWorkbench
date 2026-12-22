@@ -68,16 +68,21 @@ def readSmall(path: Path) -> QImage:
     return image
 
 
+def onWhite(image: QImage) -> QImage:
+    """`image` opaque, on white where it was transparent."""
+    if not image.hasAlphaChannel():
+        return image
+    flat = QImage(image.size(), QImage.Format.Format_RGB32)
+    flat.fill(Qt.GlobalColor.white)
+    painter = QPainter(flat)
+    painter.drawImage(0, 0, image)
+    painter.end()
+    return flat
+
+
 def colourGrid(image: QImage) -> QImage:
     """`image` squeezed to gridSide x gridSide, opaque, transparency on white."""
-    if image.hasAlphaChannel():
-        flat = QImage(image.size(), QImage.Format.Format_RGB32)
-        flat.fill(Qt.GlobalColor.white)
-        painter = QPainter(flat)
-        painter.drawImage(0, 0, image)
-        painter.end()
-        image = flat
-    grid = image.scaled(gridSide, gridSide, Qt.AspectRatioMode.IgnoreAspectRatio,
+    grid = onWhite(image).scaled(gridSide, gridSide, Qt.AspectRatioMode.IgnoreAspectRatio,
                         Qt.TransformationMode.SmoothTransformation)
     return grid.convertToFormat(QImage.Format.Format_RGB888)
 

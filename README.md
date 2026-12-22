@@ -200,7 +200,9 @@ applies, then compares the images it keeps, each with every other:
   a plain picture's rounding noise sets its bits at random. The bits miss colour, so the
   average colour is kept beside them, and a copy must be within `colourTolerance` (16 levels
   a channel) too. Pictures are read on `indexThreads` threads (QImage reading releases the
-  GIL): about 460 full-size photos a second on 8 threads, 60 on one. `hashStore.py` keeps
+  GIL; `pictureReading.py`, shared with Cropped or Printed Copy): about 460 full-size photos a
+  second on 8 threads, 60 on one, once Windows has them in memory, but about 40 the first time
+  from a hard drive. `hashStore.py` keeps
   each hash in `perceptualHashes.sqlite` beside the image index, with the file's modified time
   and size, so a second search reads only what changed.
 - **AI Image Embeddings**: the whole-picture vector of each image from the image index
@@ -244,6 +246,34 @@ By AI, the picture's vector is the index's if it is described there, and otherwi
 describes the whole picture on the search thread, as `IndexWorker` would (`makeEmbedder` lets
 the tests stand a fixed vector in for the model). A picture that cannot be read, or the model
 not downloaded, sets `SearchOutcome.failure`, which the results tab shows in a dialog.
+
+### Cropped or Printed Copy
+
+The third method finds the image a picture was *cut from*: a scanned print, or a crop, whose
+shape and colours are no longer the original's. `services/croppedCopy/originalsSearch.py`
+takes two looks, both sliding the picture over each image at several sizes and keeping the
+best normalised cross-correlation (`placing.py` holds what they share):
+
+- **By tone** (`toneFit.py`): grey thumbnails of every image, at 32 px and then, for the best
+  60, at 64 px. Images of one size are compared together as a matrix product. Tone alone
+  cannot tell whether the original is there: on 104 old scans without one, the best fits ran
+  up to 0.96, and true originals start at 0.87. So it only ranks.
+- **By fine detail** (`detailFit.py`): the best `closeLooks` (30) are read again at 128 px and
+  band-passed, so light and dark areas no longer count, then compared in 2 % steps of size.
+  This fit, in percent, is what the slider and the captions use.
+
+Measured on 136 real scans against 30,436 photographs: all 29 whose original was there have it
+first, at 93 to 99 %; no scan fits any other photograph at more than 82 %. A picture is not
+laid where it would cover under `minShare` (10 %) of the image's square: at 5 %, a chance fit
+reached 85 %. True ones cover 23 % and up.
+
+`thumbnailStore.py` keeps the 64 px thumbnails in `greyThumbnails.sqlite` beside the image
+index, about 130 MB for 30,000 images, by the file's modified time and size. The first search
+of 30,000 photos on a hard drive takes about 13 minutes of reading; after that, 5 s a picture.
+That is why `searchParametersService.methodsFor` keeps it out of Duplicates, where every image
+would take that long. When Perceptual Hash finds nothing, the summary suggests it (`cropNote`).
+
+### Choosing the picture
 
 Three ways in: **Choose Image...**; a picture dropped from File Explorer, on the box
 (`ui/widgets/imagePathEdit.py`) or anywhere on the Search Parameters tab, which switches to

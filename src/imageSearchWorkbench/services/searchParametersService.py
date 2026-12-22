@@ -46,6 +46,7 @@ kindLabels = {
 similarityMethodLabels = {
     SimilarityMethod.perceptualHash: "Perceptual Hash",
     SimilarityMethod.aiEmbedding: "AI Image Embeddings",
+    SimilarityMethod.croppedCopy: "Cropped or Printed Copy",
 }
 
 
@@ -130,11 +131,21 @@ def describe(parameters: SearchParameters) -> list[str]:
     return lines
 
 
+def methodsFor(kind: SearchKind) -> list[SimilarityMethod]:
+    """The methods that can compare images for this kind of search.
+
+    Cropped or Printed Copy takes seconds for one picture, so comparing every
+    image with every other by it, as Duplicates does, would take hours.
+    """
+    return [method for method in similarityMethodLabels
+            if kind != SearchKind.duplicates or method != SimilarityMethod.croppedCopy]
+
+
 def needsImageIndex(kind: SearchKind, method: SimilarityMethod) -> bool:
     """Whether this kind of search compares what images show, so needs them described first.
 
     Describe It always does; Duplicates and Like an Image only by AI, since
-    perceptual hashes are quick enough to work out during the search.
+    the other methods read the images themselves, during the search.
     """
     if kind in (SearchKind.duplicates, SearchKind.similarTo):
         return method == SimilarityMethod.aiEmbedding

@@ -5,6 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from imageSearchWorkbench.models.searchParameters import SimilarityMethod
+
 
 @dataclass
 class SearchOutcome:
@@ -33,6 +35,7 @@ class SearchOutcome:
     alike: list[int] = field(default_factory=list)
     thresholdPercent: int = 0  # how alike they had to be
     referenceInFolders: bool = False  # the picture itself was among them, and left out
+    method: SimilarityMethod | None = None  # how they were compared
 
     # Describe It only: the description looked for. The images are listed the
     # best match first; matchedCount is how many are listed.

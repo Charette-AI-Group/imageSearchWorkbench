@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from imageSearchWorkbench import appConfig
 from imageSearchWorkbench.models.searchOutcome import SearchOutcome
+from imageSearchWorkbench.models.searchParameters import SimilarityMethod
 from imageSearchWorkbench.services.resultPagesService import pageCount
 
 openHint = ("Double-click an image to open it in your default viewer. "
@@ -12,6 +13,9 @@ groupsHint = ("Each group is a picture and its copies, one after the other; ever
               "group is shaded.")
 describeHint = ("The list is as long as Maximum Results asks, whatever the images show, so "
                 "the last ones may not show it at all.")
+cropNote = ("If it is a scanned print, or was cut from a larger picture, choose Cropped or "
+            "Printed Copy as the Method, under More Options on the Search Parameters tab: "
+            "it looks for the original.")
 notRunText = "The search could not run."
 
 
@@ -100,6 +104,9 @@ def leftOutNotes(outcome: SearchOutcome) -> list[str]:
     if outcome.referenceInFolders:
         notes.append(f"{outcome.reference.name} itself is in the search folders, so it is "
                      "not listed.")
+    if (outcome.method == SimilarityMethod.perceptualHash and outcome.compared
+            and not outcome.matchedCount):
+        notes.append(cropNote)
     if outcome.reference is not None and outcome.truncated:
         notes.append(maxResultsNote(outcome.matchedCount - len(outcome.images),
                                     outcome.thresholdPercent))

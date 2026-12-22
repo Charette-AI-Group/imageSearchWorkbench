@@ -2,7 +2,8 @@
 
 Both kinds share how alike images must be and the method that compares them,
 so one panel serves both; Like an Image adds the picture to look for, chosen
-or dropped from File Explorer, and how many of the most alike it lists. How
+or dropped from File Explorer, a method of its own, Cropped or Printed Copy,
+and how many of the most alike it lists. How
 alike reads in words at either end of the slider; the method and how many are
 listed sit under More Options, as their defaults suit a first search.
 """
@@ -11,7 +12,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QSignalBlocker, Qt, Signal
 from PySide6.QtWidgets import (
     QComboBox,
     QFileDialog,
@@ -30,7 +31,10 @@ from imageSearchWorkbench.models.searchParameters import (
     SimilarityCriteria,
     SimilarityMethod,
 )
-from imageSearchWorkbench.services.searchParametersService import similarityMethodLabels
+from imageSearchWorkbench.services.searchParametersService import (
+    methodsFor,
+    similarityMethodLabels,
+)
 from imageSearchWorkbench.ui.widgets.foldingSection import FoldingSection
 from imageSearchWorkbench.ui.widgets.imagePathEdit import ImagePathEdit
 from imageSearchWorkbench.ui.widgets.textTones import toneLabel
@@ -44,6 +48,10 @@ hints = {
                            "are found, even resized or saved again; toward Loosely Alike, "
                            "pictures of the same scene too."),
 }
+cropHint = ("Finds the photograph a print was made from, or that a picture was cut from, even "
+            "if the colours have changed. Choose the print's scan, or drop it here from File "
+            "Explorer. The first search reads every image, which can take several minutes; what "
+            "it has read is kept, so the next ones take seconds.")
 lowestPercent = 50
 maxResultsLimit = 10_000  # as for Describe It
 
@@ -57,6 +65,8 @@ class SimilarityPanel(QWidget):
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
+        self.kind = SearchKind.duplicates
+        self.method = SimilarityCriteria().method  # the one asked for, even while not offered
         self.hintLabel = toneLabel("", "muted", wrap=True)
 
         self.referenceEdit = ImagePathEdit()
@@ -88,9 +98,8 @@ class SimilarityPanel(QWidget):
         thresholdRow.addWidget(self.thresholdValueLabel)
 
         self.methodCombo = QComboBox()
-        for method, label in similarityMethodLabels.items():
-            self.methodCombo.addItem(label, method)
-        self.methodCombo.currentIndexChanged.connect(self.changed)
+        self.methodCombo.setObjectName("methodCombo")
+        self.methodCombo.currentIndexChanged.connect(self.onMethodChosen)
         self.maxResultsSpin = QSpinBox()
         self.maxResultsSpin.setObjectName("maxResultsSpin")
         self.maxResultsSpin.setRange(1, maxResultsLimit)
@@ -114,10 +123,31 @@ class SimilarityPanel(QWidget):
 
     def setKind(self, kind: SearchKind) -> None:
         """Show the options of Duplicates or of Like an Image."""
-        self.hintLabel.setText(hints.get(kind, ""))
+        self.kind = kind
+        self.offerMethods()
         self.referenceRow.setVisible(kind == SearchKind.similarTo)
         # Duplicates lists every group it finds: a limit would cut groups apart.
         self.optionsForm.setRowVisible(self.maxResultsSpin, kind == SearchKind.similarTo)
+
+    def offerMethods(self) -> None:
+        """List the kind's methods, on the one asked for; if it lacks that one, on its first."""
+        offered = methodsFor(self.kind)
+        with QSignalBlocker(self.methodCombo):  # nobody has chosen anything
+            self.methodCombo.clear()
+            for method in offered:
+                self.methodCombo.addItem(similarityMethodLabels[method], method)
+            self.methodCombo.setCurrentIndex(
+                offered.index(self.method) if self.method in offered else 0)
+        self.showHint()
+
+    def onMethodChosen(self) -> None:
+        self.method = SimilarityMethod(self.methodCombo.currentData())
+        self.showHint()
+        self.changed.emit()
+
+    def showHint(self) -> None:
+        byCrop = self.methodCombo.currentData() == SimilarityMethod.croppedCopy
+        self.hintLabel.setText(cropHint if byCrop else hints.get(self.kind, ""))
 
     def onThresholdChanged(self, percent: int) -> None:
         self.thresholdValueLabel.setText(alikeText(percent))
@@ -139,7 +169,8 @@ class SimilarityPanel(QWidget):
 
     def loadFrom(self, criteria: SimilarityCriteria) -> None:
         self.referenceEdit.setText(str(criteria.referenceImage or ""))
-        self.methodCombo.setCurrentIndex(self.methodCombo.findData(criteria.method))
+        self.method = criteria.method
+        self.offerMethods()
         self.thresholdSlider.setValue(criteria.thresholdPercent)
         self.onThresholdChanged(self.thresholdSlider.value())
         self.maxResultsSpin.setValue(criteria.maxResults)

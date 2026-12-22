@@ -5,7 +5,9 @@ from __future__ import annotations
 from pathlib import Path
 
 from imageSearchWorkbench.models.searchOutcome import SearchOutcome
+from imageSearchWorkbench.models.searchParameters import SimilarityMethod
 from imageSearchWorkbench.services.searchOutcomeText import (
+    cropNote,
     deletedNote,
     deletedStatus,
     describeHint,
@@ -45,6 +47,17 @@ def testLikeAnImageFindingNoneSaysHowManyWereCompared() -> None:
     outcome = SearchOutcome(reference=Path("Beach.jpg"), thresholdPercent=90, compared=6234)
     assert outcomeStatus(outcome) == (
         "No image at least 90 % like Beach.jpg among the 6,234 images compared.")
+
+
+def testFindingNoneByHashPointsToTheMethodForPrints() -> None:
+    outcome = SearchOutcome(reference=Path("Scan.jpg"), thresholdPercent=90, compared=6234,
+                            method=SimilarityMethod.perceptualHash)
+    assert leftOutNotes(outcome) == [cropNote] and "Cropped or Printed Copy" in cropNote
+    outcome.method = SimilarityMethod.croppedCopy  # it was that one
+    assert leftOutNotes(outcome) == []
+    found = SearchOutcome(reference=Path("Scan.jpg"), images=[Path("a.jpg")], alike=[95],
+                          matchedCount=1, compared=10, method=SimilarityMethod.perceptualHash)
+    assert leftOutNotes(found) == []
 
 
 def testThePictureItselfInTheFoldersIsSaid() -> None:
