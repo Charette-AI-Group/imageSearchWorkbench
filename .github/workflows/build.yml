@@ -1,0 +1,184 @@
+# Tests the app and builds its two downloads on every push, and on demand from
+# the Actions tab:
+#
+#     ImageSearchWorkbench.exe                   the portable copy, one file
+#     ImageSearchWorkbenchSetup-<version>.exe    the installer
+#
+# They are under "Artifacts" on the run's page, for three days.
+#
+# Pushing a version tag also publishes them as a GitHub Release, where they stay:
+#
+#     git tag -a v1.0.0 -m "What changed in this release"
+#     git push origin v1.0.0
+#
+# The tag's message becomes the release notes. git drops lines that start with
+# "#" from it, so for notes with Markdown headings, tag with
+# --cleanup=whitespace -F notes.md instead of -m.
+#
+# Windows only: the folder dialog, the Recycle Bin and File Explorer are used
+# through Windows itself.
+
+name: build
+
+on:
+  push:
+    branches:
+      - "**"
+    tags:
+      - "v*"
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push to the same branch replaces a run still going, so build minutes
+# are not spent on a version already out of date. A release is never cut short.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+
+      # The installer is named after the app's version and the release after the
+      # tag, so a tag pushed before the version was changed stops here.
+      - name: Check that the tag is the app's version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          $version = python -c "import sys; sys.path.insert(0, 'tools'); import buildSteps; print(buildSteps.appVersion())"
+          if ($env:GITHUB_REF_NAME -ne "v$version") {
+            Write-Output "::error::The tag is $env:GITHUB_REF_NAME but the app is version $version"
+            exit 1
+          }
+
+      - name: Install app and dev dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+
+      - name: Lint
+        run: python -m ruff check .
+
+      # With real windows, not QT_QPA_PLATFORM=offscreen: that has no fonts on
+      # Windows, and the tests that measure text fail.
+      - name: Run tests
+        run: python -m pytest -q
+
+  build:
+    needs: test
+    runs-on: windows-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+
+      - name: Install app and build dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[build]"
+
+      # GitHub's Windows machines have Inno Setup, but nothing promises they
+      # always will, and a missing compiler should cost a minute, not a release.
+      - name: Ensure Inno Setup is available
+        run: |
+          if (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe") {
+            Write-Output "Inno Setup is already here."
+          }
+          else {
+            choco install innosetup --no-progress -y
+          }
+
+      # Both scripts have what they built check itself (--selftest) and fail if
+      # anything was left out: see src/imageSearchWorkbench/selfTest.py.
+      - name: Build the portable app
+        run: python tools/buildStandalone.py
+
+      - name: Build the installer
+        run: python tools/buildInstaller.py
+
+      - name: Check that the installer installs, runs and uninstalls
+        run: python tools/checkInstaller.py
+
+      # Kept three days: a private repository has 500 MB for these, and one
+      # build takes about 85 of them. A release keeps its files for good.
+      - name: Upload both downloads
+        uses: actions/upload-artifact@v7
+        with:
+          name: imageSearchWorkbench-windows
+          path: |
+            dist/ImageSearchWorkbench.exe
+            dist/ImageSearchWorkbenchSetup-*.exe
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+
+    steps:
+      # Only for the tag's own message, which becomes the release notes.
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Download both files
+        uses: actions/download-artifact@v8
+        with:
+          name: imageSearchWorkbench-windows
+          path: downloads
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          # The files are not signed, so a checksum is the only way for someone
+          # to tell a real download from a tampered one.
+          cd downloads
+          sha256sum *.exe > ImageSearchWorkbench-checksums.txt
+          cat ImageSearchWorkbench-checksums.txt
+
+          # What was written in the tag. The checkout can leave the tag pointing
+          # straight at its commit, without the message, so it is fetched again.
+          git fetch --force --quiet origin "refs/tags/$TAG:refs/tags/$TAG"
+          notes=()
+          if [ "$(git cat-file -t "$TAG")" = "tag" ]; then
+            git tag -l --format='%(contents)' "$TAG" > ../notes.md
+            notes=(--notes-file ../notes.md)
+          else
+            notes=(--generate-notes)
+          fi
+
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" * --clobber
+          else
+            gh release create "$TAG" * --verify-tag \
+              --title "Image Search Workbench ${TAG#v}" "${notes[@]}"
+          fi

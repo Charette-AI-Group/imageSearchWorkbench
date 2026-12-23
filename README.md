@@ -40,6 +40,46 @@ pytest
 ruff check src tests
 ```
 
+## Standalone app and installer
+
+Two downloads need no Python: `ImageSearchWorkbench.exe`, a single file to run from anywhere,
+and `ImageSearchWorkbenchSetup-<version>.exe`, an installer (Start menu entry, optional desktop
+shortcut, a line in **Settings > Apps**, no administrator rights).
+
+**On GitHub**, `.github/workflows/build.yml` tests every push and builds both; they are under
+**Artifacts** on the run's page for three days. Pushing a version tag also publishes them, with
+their checksums, as a release. Change the version first (`src/imageSearchWorkbench/__init__.py`,
+`pyproject.toml`, and the line under the title of `docs/manual/README.md`) and push that, then:
+
+```powershell
+git tag -a v0.6.1 -m "What changed in this release"
+git push origin v0.6.1
+```
+
+The tag's message becomes the release notes. A tag that is not the app's version is refused.
+
+**On this computer**, install the build tools once, then build either:
+
+```powershell
+pip install -e ".[dev,build]"
+python tools\buildStandalone.py
+python tools\buildInstaller.py
+```
+
+or double-click **`buildStandalone.cmd`** or **`buildInstaller.cmd`**. Both files go to `dist\`. The
+installer needs [Inno Setup 6](https://jrsoftware.org/isinfo.php)
+(`winget install JRSoftware.InnoSetup`). `python tools\checkInstaller.py` then installs it to a
+temporary folder, checks the installed copy and uninstalls it, as the workflow does.
+
+- **`imageSearchWorkbench.spec`** is what PyInstaller packs, for both. It leaves out what Qt and
+  onnxruntime bring along and the app never loads.
+- **The self-test** (`selfTest.py`): `ImageSearchWorkbench.exe --selftest report.txt` has a
+  packaged copy check that its icon, manual, picture formats, AI library, certificates and window
+  are all there and work. Each build is made to pass it, as most of what packaging can lose fails
+  quietly. A new library, plugin or bundled file deserves a check there.
+- **The AI model is in neither**: the app downloads it when it is first needed. An installed copy
+  and the one run from this folder share their settings, model and image index.
+
 ## Structure
 
 | Layer | Folder | Purpose |
@@ -50,7 +90,8 @@ ruff check src tests
 | Services | `src/imageSearchWorkbench/services/` | Business logic (no Qt widgets) |
 | Models | `src/imageSearchWorkbench/models/` | Plain Python data types |
 | Resources | `src/imageSearchWorkbench/resources/` | The app icon (`.ico`, `.png`), drawn by `tools/makeIcons.py` |
-| Tools | `tools/` | Developer scripts, not part of the app |
+| Tools | `tools/` | Developer scripts, not part of the app: the icons, the builds |
+| Installer | `installer/imageSearchWorkbench.iss` | What the Windows installer does (Inno Setup) |
 
 See `AGENTS.md` for architecture and naming conventions (for you and AI agents).
 

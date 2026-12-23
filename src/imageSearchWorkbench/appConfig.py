@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import sys
 from pathlib import Path
 
 from imageSearchWorkbench import __version__
@@ -30,7 +31,10 @@ donateColour = "#f0b232"
 donateTextColour = "#1f1e1b"
 donatePressedColour = "#d9991f"
 
-projectRoot = Path(__file__).resolve().parents[2]
+# Where docs/ is: the checkout or, in the packaged app, the folder PyInstaller
+# puts its files in. The resources sit beside this file in both.
+projectRoot = (Path(sys._MEIPASS) if getattr(sys, "frozen", False)
+               else Path(__file__).resolve().parents[2])
 resourcesDir = Path(__file__).resolve().parent / "resources"
 # Drawn by tools/makeIcons.py. The app runs without one if it is missing.
 iconFile = resourcesDir / "imageSearchWorkbench.ico"

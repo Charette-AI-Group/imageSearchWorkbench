@@ -18,6 +18,10 @@ from imageSearchWorkbench import appConfig
 from imageSearchWorkbench.services import settingsService, themeService
 from imageSearchWorkbench.ui import splashScreen
 
+# Followed by a file name: check that this copy of the app is complete, write
+# what was found there, and exit without opening a window. See selfTest.py.
+selfTestArgument = "--selftest"
+
 
 def setAppIdentity(app: QApplication) -> None:
     """The app's icon on every window, and a taskbar button under its own name.
@@ -39,6 +43,12 @@ def setAppIdentity(app: QApplication) -> None:
 
 
 def main() -> int:
+    if selfTestArgument in sys.argv[1:]:
+        from imageSearchWorkbench.selfTest import runSelfTest
+
+        after = sys.argv[sys.argv.index(selfTestArgument) + 1:]
+        return runSelfTest(after[0] if after else None)
+
     app = QApplication(sys.argv)
     app.setApplicationName(appConfig.appName)
     app.setApplicationVersion(appConfig.appVersion)

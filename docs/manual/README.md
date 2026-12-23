@@ -8,6 +8,28 @@ file types, **File Name Contains**, a date range on the file's modified date, **
 **Like an Image** and **Describe It**. The other criteria can already be set, and the results
 say which of them were not applied yet.
 
+## Installing
+
+The app runs on Windows 10 and 11 and needs nothing else installed. It comes in two forms, the
+same app in each:
+
+- **The installer**, *ImageSearchWorkbenchSetup* followed by the version, adds the app to the
+  Start menu and, if you like, to the desktop. It installs for your Windows account only, so it does not ask for
+  administrator rights. To upgrade, close the app and run the newer installer: it replaces the
+  old version and keeps your settings. To remove the app, use Windows **Settings > Apps**.
+- **The portable app**, *ImageSearchWorkbench.exe*, is one file with nothing to install. Put it
+  anywhere, such as a USB stick, and double-click it. It takes a little longer to open.
+
+**The first time, Windows may say it does not recognize the app**, as neither file is signed.
+Choose **More info**, then **Run anyway**.
+
+**Removing the app keeps your settings**, in the *Image Search Workbench* folder in *%APPDATA%*, and
+the AI model and image index, in the folder of the same name in *%LOCALAPPDATA%*, so installing it
+again later picks up where you were. Delete the two folders if you want nothing left; see
+[Image Index](#image-index) for how much room the second one takes.
+
+## Starting the app
+
 While the app starts, a splash screen shows its name, version and what it is loading; it
 closes as the window appears, about a second later.
 
