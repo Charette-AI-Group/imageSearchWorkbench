@@ -157,11 +157,25 @@ def testAnOlderSaveMissingNewOptionsStillLoads(tmp_path) -> None:
 
 def testAnUnreadableValueFallsBackToItsDefault() -> None:
     stored = json.dumps({"kind": "nonsense",
-                         "similarity": {"method": "nonsense", "thresholdPercent": 60}})
+                         "similarity": {"likeMethod": "nonsense", "thresholdPercent": 60}})
     loaded = service.fromJson(stored)
     assert loaded.kind == SearchKind.anything
-    assert loaded.similarity.method == SimilarityMethod.perceptualHash
+    assert loaded.similarity.likeMethod == SimilarityMethod.croppedCopy
     assert loaded.similarity.thresholdPercent == 60
+
+
+def testASaveWithOneMethodForBothKindsGivesEachItsOwn() -> None:
+    def methodsFrom(similarity: dict) -> tuple[SimilarityMethod, SimilarityMethod]:
+        loaded = service.fromJson(json.dumps({"kind": "similarTo", "similarity": similarity}))
+        return loaded.similarity.duplicatesMethod, loaded.similarity.likeMethod
+
+    byHash, byAi = SimilarityMethod.perceptualHash, SimilarityMethod.aiEmbedding
+    defaults = (byHash, SimilarityMethod.croppedCopy)
+    assert methodsFrom({"method": "perceptualHash"}) == defaults  # it was never a choice
+    assert methodsFrom({"method": "croppedCopy"}) == defaults
+    assert methodsFrom({"method": "aiEmbedding"}) == (byAi, byAi)
+    assert methodsFrom({"duplicatesMethod": "aiEmbedding", "likeMethod": "perceptualHash"}) == (
+        byAi, byHash)
 
 
 def testMaximumResultsIsFiveUntilSetAndOnlyACountIsTaken() -> None:
@@ -237,7 +251,7 @@ def testTheOptionsOfTheOldSectionsCarryOver() -> None:
              "thresholdPercent": 70},
         {"query": "dog", "maxResults": 9}))
     assert loaded.similarity.referenceImage == Path("D:/ref.jpg")
-    assert loaded.similarity.method == SimilarityMethod.aiEmbedding
+    assert loaded.similarity.likeMethod == SimilarityMethod.aiEmbedding
     assert loaded.similarity.thresholdPercent == 70
     assert loaded.textSearch.query == "dog" and loaded.textSearch.maxResults == 9
 

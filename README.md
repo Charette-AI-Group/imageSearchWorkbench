@@ -247,10 +247,16 @@ describes the whole picture on the search thread, as `IndexWorker` would (`makeE
 the tests stand a fixed vector in for the model). A picture that cannot be read, or the model
 not downloaded, sets `SearchOutcome.failure`, which the results tab shows in a dialog.
 
+Each kind keeps a method of its own (`SimilarityCriteria.duplicatesMethod`, `likeMethod`).
+`searchParametersService.methodsOffered` lists what each offers, in the menu's order; the first
+is its default. A save from when they shared one method keeps only AI Image Embeddings
+(`withMethodOfEachKind`), as Perceptual Hash was what everyone had who chose nothing.
+
 ### Cropped or Printed Copy
 
-The third method finds the image a picture was *cut from*: a scanned print, or a crop, whose
-shape and colours are no longer the original's. `services/croppedCopy/originalsSearch.py`
+The first method, and the default, finds a picture's copies and also the image it was *cut
+from*: a scanned print, or a crop, no longer has the original's shape and colours.
+`services/croppedCopy/originalsSearch.py`
 takes two looks, both sliding the picture over each image at several sizes and keeping the
 best normalised cross-correlation (`placing.py` holds what they share):
 
@@ -263,14 +269,25 @@ best normalised cross-correlation (`placing.py` holds what they share):
   This fit, in percent, is what the slider and the captions use.
 
 Measured on 136 real scans against 30,436 photographs: all 29 whose original was there have it
-first, at 93 to 99 %; no scan fits any other photograph at more than 82 %. A picture is not
+first, at 93 to 100 %; no scan fits any other photograph at more than 82 %. A picture is not
 laid where it would cover under `minShare` (10 %) of the image's square: at 5 %, a chance fit
 reached 85 %. True ones cover 23 % and up.
+
+As the default it must find plain copies too, as well as Perceptual Hash does:
+
+- **`detailFit.wholeFits`** also lays all of the picture over all of each image of its shape.
+  Sliding leaves out the edges, so an exact copy came out at 92 to 99 %; laid whole, it is 100 %.
+  Of 128 copies made of real photographs, the 64 saved again at 120 px and quality 40 score 98 %
+  and up, where the hash falls to 93 %.
+- **`originalsSearch.alikeIfPlain`** compares a picture of hardly any contrast (a blank page,
+  fireworks) by hash as well, with the images nearest it in brightness and contrast, as it has
+  no detail to go by. Of the 84 plainest of the 30,436 photographs, it finds every copy that
+  Perceptual Hash finds, and three more.
 
 `thumbnailStore.py` keeps the 64 px thumbnails in `greyThumbnails.sqlite` beside the image
 index, about 130 MB for 30,000 images, by the file's modified time and size. The first search
 of 30,000 photos on a hard drive takes about 13 minutes of reading; after that, 5 s a picture.
-That is why `searchParametersService.methodsFor` keeps it out of Duplicates, where every image
+That is why `methodsOffered` keeps it out of Duplicates, where every image
 would take that long. When Perceptual Hash finds nothing, the summary suggests it (`cropNote`).
 
 ### Choosing the picture

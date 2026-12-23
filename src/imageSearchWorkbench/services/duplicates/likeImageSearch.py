@@ -12,8 +12,9 @@ hashes or image descriptions (duplicateSearch.py). The picture itself is left
 out when it is in the search folders, or every search would find it; a copy
 of it elsewhere in them is listed, as that is what was asked.
 
-By Cropped or Printed Copy it finds the image the picture was cut from
-(croppedCopy/originalsSearch.py), which neither of the other two does.
+By Cropped or Printed Copy, the default, it finds copies of the picture, and also
+the image it was cut from (croppedCopy/originalsSearch.py), which neither of
+the other two does.
 
 By AI Image Embeddings, the picture's own vector comes from the image index
 when it is described there, and is worked out with the AI model otherwise.
@@ -78,7 +79,7 @@ def noModelText(model: ImageModel) -> str:
     return (f"Comparing by AI Image Embeddings needs the AI model, {model.name}, which is "
             "not on this computer yet.\n\nPress Index Images on the Search Parameters "
             "tab: it downloads the model and indexes the images in the search folders. "
-            "Or choose Perceptual Hash under More Options, which needs no model.")
+            "Or choose another Method under More Options, which needs no model.")
 
 
 def findLikeImage(
@@ -90,7 +91,7 @@ def findLikeImage(
     """`makeEmbedder` starts the AI model, when it is needed; the default runs the real one."""
     similarity = parameters.similarity
     outcome = SearchOutcome(notApplied=notAppliedYet(parameters),
-                            reference=similarity.referenceImage, method=similarity.method,
+                            reference=similarity.referenceImage, method=similarity.likeMethod,
                             thresholdPercent=similarity.thresholdPercent)
     picture = similarity.referenceImage
     if picture is None:  # Start Search asks for one first; this is only a safeguard
@@ -100,7 +101,7 @@ def findLikeImage(
     if outcome.stopped:
         return outcome
     stamps = leaveOutPicture(stamps, picture, outcome)
-    match similarity.method:
+    match similarity.likeMethod:
         case SimilarityMethod.aiEmbedding:
             scored = scoreByVector(picture, stamps, outcome, makeEmbedder)
         case SimilarityMethod.croppedCopy:

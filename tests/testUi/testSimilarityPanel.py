@@ -12,8 +12,13 @@ from imageSearchWorkbench.models.searchParameters import (
     SimilarityCriteria,
     SimilarityMethod,
 )
+from imageSearchWorkbench.services.searchParametersService import methodsOffered
 from imageSearchWorkbench.ui.searchParameters.lookForSection import LookForSection
-from imageSearchWorkbench.ui.searchParameters.similarityPanel import SimilarityPanel, cropHint
+from imageSearchWorkbench.ui.searchParameters.similarityPanel import (
+    SimilarityPanel,
+    cropHint,
+    hints,
+)
 
 byHash, byAi = SimilarityMethod.perceptualHash, SimilarityMethod.aiEmbedding
 byCrop = SimilarityMethod.croppedCopy
@@ -35,59 +40,69 @@ def choose(panel: SimilarityPanel, method: SimilarityMethod) -> None:
     panel.methodCombo.setCurrentIndex(panel.methodCombo.findData(method))
 
 
-def methodSaved(panel: SimilarityPanel) -> SimilarityMethod:
+def saved(panel: SimilarityPanel) -> tuple[SimilarityMethod, SimilarityMethod]:
+    """The methods saved for Duplicates and for Like an Image."""
     criteria = SimilarityCriteria()
     panel.applyTo(criteria)
-    return criteria.method
+    return criteria.duplicatesMethod, criteria.likeMethod
 
 
-def testOnlyLikeAnImageOffersCroppedOrPrintedCopy(panel) -> None:
+def testLikeAnImageStartsOnCroppedOrPrintedCopyListedFirst(panel) -> None:
     panel.setKind(SearchKind.similarTo)
-    assert offered(panel) == [byHash, byAi, byCrop]
-    assert panel.methodCombo.itemText(2) == "Cropped or Printed Copy"
+    combo = panel.methodCombo
+    assert [combo.itemText(index) for index in range(combo.count())] == [
+        "Cropped or Printed Copy", "AI Image Embeddings", "Perceptual Hash"]
+    assert combo.currentText() == "Cropped or Printed Copy"
+    assert panel.hintLabel.text() == cropHint
+
+
+def testDuplicatesStartsOnPerceptualHashAndDoesNotOfferTheOther(panel) -> None:
     panel.setKind(SearchKind.duplicates)
     assert offered(panel) == [byHash, byAi]
+    assert panel.methodCombo.currentData() == byHash
 
 
-def testDuplicatesFallsBackAndLikeAnImageKeepsItsMethod(qtbot, panel) -> None:
-    panel.setKind(SearchKind.similarTo)
-    choose(panel, byCrop)
-    with qtbot.assertNotEmitted(panel.changed):  # going between cards is not a choice of method
-        panel.setKind(SearchKind.duplicates)
-    assert methodSaved(panel) == byHash
-
-    panel.setKind(SearchKind.similarTo)
-    assert methodSaved(panel) == byCrop
+def testTheFirstMethodOfferedIsTheDefault() -> None:
+    criteria = SimilarityCriteria()
+    assert methodsOffered[SearchKind.duplicates][0] == criteria.duplicatesMethod
+    assert methodsOffered[SearchKind.similarTo][0] == criteria.likeMethod
 
 
-def testAMethodBothOfferCarriesOver(panel) -> None:
-    panel.setKind(SearchKind.similarTo)
-    choose(panel, byCrop)
+def testEachKindKeepsItsOwnMethod(qtbot, panel) -> None:
     panel.setKind(SearchKind.duplicates)
     choose(panel, byAi)
-    panel.setKind(SearchKind.similarTo)
-    assert methodSaved(panel) == byAi  # the last one chosen
+    with qtbot.assertNotEmitted(panel.changed):  # going between cards is not a choice of method
+        panel.setKind(SearchKind.similarTo)
+    assert panel.methodCombo.currentData() == byCrop and saved(panel) == (byAi, byCrop)
 
-
-def testChoosingItSaysWhatItDoes(qtbot, panel) -> None:
-    panel.setKind(SearchKind.similarTo)
-    usual = panel.hintLabel.text()
-    with qtbot.waitSignal(panel.changed):
-        choose(panel, byCrop)
-    assert panel.hintLabel.text() == cropHint != usual
     choose(panel, byHash)
-    assert panel.hintLabel.text() == usual
+    panel.setKind(SearchKind.duplicates)
+    assert panel.methodCombo.currentData() == byAi and saved(panel) == (byAi, byHash)
+
+
+def testAMethodDuplicatesCannotUseIsNotTakenFromASave(panel) -> None:
+    panel.loadFrom(SimilarityCriteria(duplicatesMethod=byCrop))
+    assert saved(panel) == (byHash, byCrop)
+
+
+def testTheHintGoesByTheMethod(qtbot, panel) -> None:
+    panel.setKind(SearchKind.similarTo)
+    with qtbot.waitSignal(panel.changed):
+        choose(panel, byHash)
+    assert panel.hintLabel.text() == hints[SearchKind.similarTo] != cropHint
+    choose(panel, byCrop)
+    assert panel.hintLabel.text() == cropHint
 
 
 def testTheMethodIsThereOnTheNextLaunch(qtbot, tmp_path) -> None:
-    saved = SearchParameters(kind=SearchKind.similarTo)
-    saved.similarity.method = byCrop
-    saved.similarity.referenceImage = Path(tmp_path / "scan.jpg")
+    before = SearchParameters(kind=SearchKind.similarTo)
+    before.similarity.likeMethod = byHash
+    before.similarity.referenceImage = Path(tmp_path / "scan.jpg")
     section = LookForSection()
     qtbot.addWidget(section)
-    section.loadFrom(saved)
+    section.loadFrom(before)
 
     again = SearchParameters()
     section.applyTo(again)
-    assert again.similarity == saved.similarity
+    assert again.similarity == before.similarity
     assert not section.indexBar.isVisibleTo(section)  # it needs no image index

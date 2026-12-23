@@ -39,7 +39,7 @@ class SearchKind(StrEnum):
 class SimilarityMethod(StrEnum):
     perceptualHash = "perceptualHash"
     aiEmbedding = "aiEmbedding"
-    croppedCopy = "croppedCopy"  # Like an Image only: what a print or a crop was made from
+    croppedCopy = "croppedCopy"  # Like an Image only: copies, and what a print was made from
 
 
 @dataclass
@@ -69,7 +69,9 @@ class SimilarityCriteria:
     """The options of Duplicates and Like an Image."""
 
     referenceImage: Path | None = None
-    method: SimilarityMethod = SimilarityMethod.perceptualHash
+    # Each kind keeps a method of its own, as Duplicates cannot use Like an Image's first one.
+    duplicatesMethod: SimilarityMethod = SimilarityMethod.perceptualHash
+    likeMethod: SimilarityMethod = SimilarityMethod.croppedCopy
     thresholdPercent: int = 90
     maxResults: int = 5  # Like an Image: how many of the most alike are listed
 

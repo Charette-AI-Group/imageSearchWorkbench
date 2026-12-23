@@ -48,6 +48,14 @@ similarityMethodLabels = {
     SimilarityMethod.aiEmbedding: "AI Image Embeddings",
     SimilarityMethod.croppedCopy: "Cropped or Printed Copy",
 }
+# The methods each kind of search offers, in order; the first is its default. Cropped or
+# Printed Copy takes seconds for one picture, so comparing every image with every other by
+# it, as Duplicates does, would take hours.
+methodsOffered = {
+    SearchKind.duplicates: (SimilarityMethod.perceptualHash, SimilarityMethod.aiEmbedding),
+    SearchKind.similarTo: (SimilarityMethod.croppedCopy, SimilarityMethod.aiEmbedding,
+                           SimilarityMethod.perceptualHash),
+}
 
 
 def problemsWith(parameters: SearchParameters, checkDisk: bool = True) -> list[str]:
@@ -131,16 +139,6 @@ def describe(parameters: SearchParameters) -> list[str]:
     return lines
 
 
-def methodsFor(kind: SearchKind) -> list[SimilarityMethod]:
-    """The methods that can compare images for this kind of search.
-
-    Cropped or Printed Copy takes seconds for one picture, so comparing every
-    image with every other by it, as Duplicates does, would take hours.
-    """
-    return [method for method in similarityMethodLabels
-            if kind != SearchKind.duplicates or method != SimilarityMethod.croppedCopy]
-
-
 def needsImageIndex(kind: SearchKind, method: SimilarityMethod) -> bool:
     """Whether this kind of search compares what images show, so needs them described first.
 
@@ -155,13 +153,14 @@ def needsImageIndex(kind: SearchKind, method: SimilarityMethod) -> bool:
 def describeKind(parameters: SearchParameters) -> str:
     """What the images must look like, in a line; empty when they may look like anything."""
     similarity = parameters.similarity
-    alike = (f"{similarityMethodLabels[similarity.method]}, "
-             f"at least {similarity.thresholdPercent} % alike")
+    alike = f"at least {similarity.thresholdPercent} % alike"
     match parameters.kind:
         case SearchKind.duplicates:
-            return f"Duplicate images, {alike}"
+            return (f"Duplicate images, {similarityMethodLabels[similarity.duplicatesMethod]}, "
+                    f"{alike}")
         case SearchKind.similarTo:
-            return (f"Images like {similarity.referenceImage}, {alike}, "
+            return (f"Images like {similarity.referenceImage}, "
+                    f"{similarityMethodLabels[similarity.likeMethod]}, {alike}, "
                     f"at most {similarity.maxResults} "
                     f"{'image' if similarity.maxResults == 1 else 'images'}")
         case SearchKind.description:
@@ -208,8 +207,9 @@ def fromJson(text: str) -> SearchParameters:
             "fromDate": datetime.date.fromisoformat,
             "toDate": datetime.date.fromisoformat,
         }),
-        similarity=build(SimilarityCriteria, data.get("similarity"), {
-            "method": SimilarityMethod,
+        similarity=build(SimilarityCriteria, withMethodOfEachKind(data.get("similarity")), {
+            "duplicatesMethod": SimilarityMethod,
+            "likeMethod": SimilarityMethod,
             "referenceImage": lambda v: Path(v) if v else None,
             "maxResults": positiveCount,
         }),
@@ -250,6 +250,19 @@ def fromTickedSections(data: dict[str, Any]) -> dict[str, Any]:
             dateExif[name] = unset
     return {**data, "kind": kind.value, "filters": dateExif,
             "fileNameText": dateExif.get("fileNameText", "") if ticked else ""}
+
+
+def withMethodOfEachKind(similarity: Any) -> Any:
+    """A save from when Duplicates and Like an Image shared one method, with one for each.
+
+    Only AI Image Embeddings is carried over: Perceptual Hash was what everyone had
+    who chose nothing, so each kind starts with its own default.
+    """
+    if (isinstance(similarity, dict) and "likeMethod" not in similarity
+            and similarity.get("method") == SimilarityMethod.aiEmbedding):
+        return {**similarity, "duplicatesMethod": similarity["method"],
+                "likeMethod": similarity["method"]}
+    return similarity
 
 
 def positiveCount(value: Any) -> int:

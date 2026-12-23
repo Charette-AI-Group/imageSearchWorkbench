@@ -80,6 +80,14 @@ def testAPrintScannedSidewaysIsFound(folder, tmp_path, turned) -> None:
     assert findLikeImage(likeSearch(folder, scan, method=byCrop)).images == [folder / "3.jpg"]
 
 
+def testAnExactCopyIsAHundredPercentAlike(folder, tmp_path) -> None:
+    for name in ("6.jpg", "4.jpg"):  # one wide, one upright
+        copy = tmp_path / name
+        copy.write_bytes((folder / name).read_bytes())
+        outcome = findLikeImage(likeSearch(folder, copy, percent=100, method=byCrop))
+        assert outcome.images == [folder / name] and outcome.alike == [100]
+
+
 def testAWholeCopyIsFoundToo(folder, tmp_path) -> None:
     for name in ("6.jpg", "12.jpg"):  # the panorama, thin as it is
         copy = saveCopy(folder / name, tmp_path / name, scale=0.8, quality=70)
@@ -93,15 +101,18 @@ def testAPictureWithNoOriginalFindsNone(folder, tmp_path) -> None:
     assert outcome.images == [] and outcome.matchedCount == 0 and outcome.compared == 12
 
 
-def testABlankPictureFindsNoneAndBlankImagesAreNeverIt(folder, tmp_path) -> None:
-    for name in ("blank.png", "folder/blank.png"):
+def testABlankPictureFindsItsCopiesOnlyAndIsNeverFoundForAnother(folder, tmp_path) -> None:
+    grey = QColor("#e0e0e0")
+    for name, colour in (("blank.png", grey), ("folder/copy.png", grey),
+                         ("folder/yellow.png", QColor("#ffe13c"))):  # as bright as the grey
         image = QImage(240, 180, QImage.Format.Format_RGB32)
-        image.fill(QColor("#e0e0e0"))
+        image.fill(colour)
         assert image.save(str(tmp_path / name))
-    assert findLikeImage(likeSearch(folder, tmp_path / "blank.png", method=byCrop)).images == []
+    outcome = findLikeImage(likeSearch(folder, tmp_path / "blank.png", method=byCrop))
+    assert outcome.images == [folder / "copy.png"] and outcome.alike == [100]
     scan = printOf(folder / "5.jpg", tmp_path / "scan.jpg", (0.1, 0.05, 0.75, 0.8))
     outcome = findLikeImage(likeSearch(folder, scan, method=byCrop))
-    assert outcome.images == [folder / "5.jpg"] and outcome.compared == 13
+    assert outcome.images == [folder / "5.jpg"] and outcome.compared == 14
 
 
 def testImagesAreReadOnceAndOnlyChangedOnesAgain(folder, tmp_path, monkeypatch) -> None:

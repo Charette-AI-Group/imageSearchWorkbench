@@ -44,7 +44,7 @@ def everythingSet(tmp_path) -> SearchParameters:
     filters.cameraModel = "EOS R6"
     similarity = parameters.similarity
     similarity.referenceImage = tmp_path / "ref.jpg"
-    similarity.method = SimilarityMethod.aiEmbedding
+    similarity.duplicatesMethod = similarity.likeMethod = SimilarityMethod.aiEmbedding
     similarity.thresholdPercent = 77
     similarity.maxResults = 8
     parameters.textSearch.query = "dog"
@@ -117,5 +117,5 @@ def likeSearch(folder: Path, picture: Path, percent: int = 90,
     parameters.kind = SearchKind.similarTo
     parameters.similarity.referenceImage = picture
     parameters.similarity.thresholdPercent = percent
-    parameters.similarity.method = method
+    parameters.similarity.likeMethod = method
     return parameters

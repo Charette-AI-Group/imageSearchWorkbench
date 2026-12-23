@@ -127,7 +127,7 @@ compared:
   compares the pictures with each other, by what they show. Finding pictures from words you
   type is **Describe It**.
 - **Copies cut to another shape, or prints that were scanned**, are found one picture at a
-  time, with **Like an Image** and its **Method** **Cropped or Printed Copy**: see
+  time, with **Like an Image**: see
   [Finding the original of a print](#finding-the-original-of-a-print).
 - **While it reads**, the summary and the status bar say how far it has got. Starting another
   search stops it; what was read by then is kept.
@@ -154,12 +154,18 @@ it is remembered for next time. When more images are alike enough than it lets t
 summary says how many there were, for example *Found 7 images at least 90 % like Beach.jpg;
 the 5 most alike are listed*, and a note under it says how many more are not listed.
 
-The slider and the **Method** work as for [Duplicates](#duplicates), and on the same scale: at
-the default, 90 %, **Perceptual Hash** finds the picture's copies, resized, saved again or in
-another format, and very little else. Toward **Loosely Alike**, **AI Image Embeddings** finds
-pictures of the same scene too. **AI Image Embeddings** has the AI model look at the picture
-if it is not in the image index, which takes a second or two; the model must be downloaded
-first, which **Index Images** does.
+The slider works as for [Duplicates](#duplicates). The **Method**, under **More Options**, is
+chosen apart from the one for **Duplicates**, and each is remembered:
+
+| Method | Finds | What it takes |
+|--------|-------|---------------|
+| **Cropped or Printed Copy** (the default) | The picture's copies, resized, saved again or in another format, and also the photo it was cropped or printed from, even in other colours. | The first search reads every image, which can take several minutes. What is read is kept; after that, each picture takes a few seconds. |
+| **AI Image Embeddings** | The same picture, even edited. Toward **Loosely Alike**, pictures of the same scene. | The images must be indexed first; see [Image Index](#image-index). If the picture itself is not, the AI model looks at it, which takes a second or two. |
+| **Perceptual Hash** | The picture's copies, resized, saved again or in another format. One cropped even a little is often missed. | Each image is read once, and what is read is kept; after that, the answer is immediate. |
+
+- **Leave the slider at the default, 90 %.** With **Cropped or Printed Copy**, an exact copy is
+  100 % alike and a small one saved at a low quality about 98 %. Shots taken one after another
+  can pass 90 % too, so look before you delete.
 
 - **Right-click an image on Search Results** and choose **Find Copies of This Image** to look
   for its copies straight away: it sets **Like an Image** to that image and starts the search,
@@ -170,10 +176,10 @@ first, which **Index Images** does.
 #### Finding the original of a print
 
 A scanned print, or any picture cut from a larger one, no longer has its original's shape, and
-its colours have often shifted, so **Perceptual Hash** misses it. For these, choose **Cropped
-or Printed Copy** as the **Method**, under **More Options**. It looks for the picture *inside*
-each image, at different sizes and places, whatever its colours, and also turned a quarter in
-case the print was scanned sideways. Only **Like an Image** offers it, one picture at a time.
+its colours have often shifted, so **Perceptual Hash** misses it. **Cropped or Printed Copy**,
+the **Method** that **Like an Image** starts with, looks for the picture *inside* each image, at
+different sizes and places, whatever its colours, and also turned a quarter in case the print
+was scanned sideways. **Duplicates** does not offer it: it takes one picture at a time.
 
 - **Leave the slider at 90 %.** A print and its original usually come out at 93 to 99 % alike;
   other photos stay below about 80 %, even of the same person or place. If nothing is found and

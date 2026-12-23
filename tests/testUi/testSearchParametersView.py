@@ -60,7 +60,7 @@ def testTheLastSearchIsThereOnTheNextLaunch(qtbot, tmp_path) -> None:
     saved.folder.folders = [tmp_path]
     saved.fileNameText = "Andy;Andie"
     saved.kind = SearchKind.duplicates
-    saved.similarity.method = SimilarityMethod.aiEmbedding
+    saved.similarity.duplicatesMethod = SimilarityMethod.aiEmbedding
     saved.filters.toDate = datetime.date(2026, 6, 30)
     searchParametersService.saveParameters(saved)
 

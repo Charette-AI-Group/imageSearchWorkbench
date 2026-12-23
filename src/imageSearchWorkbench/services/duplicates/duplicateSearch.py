@@ -48,7 +48,7 @@ def findDuplicates(
     stamps = matchingStamps(parameters, outcome, shouldStop)
     if outcome.stopped:
         return outcome
-    if parameters.similarity.method == SimilarityMethod.aiEmbedding:
+    if parameters.similarity.duplicatesMethod == SimilarityMethod.aiEmbedding:
         compared, values = describedVectors(stamps, outcome)
     else:
         read = hashesOf(stamps, shouldStop, onProgress)

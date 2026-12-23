@@ -95,6 +95,27 @@ def fitsInside(picture: QImage, details: np.ndarray,
     return best
 
 
+def wholeFits(picture: QImage, images: Sequence[np.ndarray]) -> np.ndarray:
+    """How well all of `picture` fits all of each image, for those of its shape; else -1.
+
+    Sliding leaves out the picture's edges, as a scan's may show the paper, and tries only
+    so many sizes, so an exact copy came out at 92 to 99 %. Laid whole over it, it is 100 %.
+    """
+    fits = np.full(len(images), -1.0)
+    for (height, width), places in bySize(images).items():
+        fit = min(width / picture.width(), height / picture.height())
+        if (abs(picture.width() * fit - width) > 1 or abs(picture.height() * fit - height) > 1):
+            continue
+        patch = detailOf(greyAt(picture, (width, height)))
+        patch -= patch.mean()
+        patch /= np.linalg.norm(patch) + 1e-6
+        for place in places:
+            detail = detailOf(images[place])
+            spread = max(detail.std(), minDetail) * np.sqrt(detail.size)
+            fits[place] = (detail * patch).sum() / spread
+    return fits
+
+
 def fitsAmong(picture: QImage, images: Sequence[np.ndarray],
               shouldStop: Callable[[], bool]) -> np.ndarray | None:
     """The best fit of `picture` in each image: grey levels at detailEdge; None if stopped."""

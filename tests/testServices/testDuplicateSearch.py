@@ -112,7 +112,7 @@ def testByAiTheImageIndexIsComparedAndTheUndescribedAreCounted(qapp, tmp_path) -
     other = np.array([0.0, 0.0, 1.0, 0.0])
     describe([stampOf(path) for path in pictures[:3]], [first, edited, other])
     parameters = duplicatesIn(tmp_path)
-    parameters.similarity.method = SimilarityMethod.aiEmbedding
+    parameters.similarity.duplicatesMethod = SimilarityMethod.aiEmbedding
 
     outcome = duplicateSearch.findDuplicates(parameters)
 
