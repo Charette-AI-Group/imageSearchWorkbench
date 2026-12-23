@@ -3,7 +3,7 @@
 **[Image Search Workbench website and downloads](https://charette-ai-group.github.io/imageSearchWorkbench/)**:
 what the app does, a quick start and a short manual, published from `docs/`.
 
-Desktop tool for custom image search. Version 0.6.1.
+Desktop tool for custom image search. Version 0.6.2.
 
 The version is set in `src/imageSearchWorkbench/__init__.py` and `pyproject.toml`; a test
 checks they agree. **Help > About** shows it.
@@ -55,8 +55,8 @@ their checksums, as a release. Change the version first (`src/imageSearchWorkben
 `pyproject.toml`, and the line under the title of `docs/manual/README.md`) and push that, then:
 
 ```powershell
-git tag -a v0.6.1 -m "What changed in this release"
-git push origin v0.6.1
+git tag -a v0.6.2 -m "What changed in this release"
+git push origin v0.6.2
 ```
 
 The tag's message becomes the release notes. A tag that is not the app's version is refused.

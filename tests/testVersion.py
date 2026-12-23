@@ -17,4 +17,4 @@ def testThePackageAndTheProjectFileHaveTheSameVersion() -> None:
 
 
 def testTheAppShowsThePackagesVersion() -> None:
-    assert appConfig.appVersion == imageSearchWorkbench.__version__ == "0.6.1"
+    assert appConfig.appVersion == imageSearchWorkbench.__version__ == "0.6.2"

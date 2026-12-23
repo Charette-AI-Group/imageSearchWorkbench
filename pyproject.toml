@@ -1,6 +1,6 @@
 [project]
 name = "image-search-workbench"
-version = "0.6.1"
+version = "0.6.2"
 description = "Desktop tool for custom image search"
 requires-python = ">=3.14"
 license = "MIT"
