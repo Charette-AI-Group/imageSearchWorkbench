@@ -98,23 +98,6 @@ class MainWindow(QMainWindow):
         # prevents the Python wrappers from being garbage-collected.
         fileMenu = self.fileMenu = self.menuBar().addMenu("&File")
 
-        self.newAction = QAction("&New", self)
-        self.newAction.setShortcut(QKeySequence.StandardKey.New)
-        self.newAction.triggered.connect(self.onFileNew)
-        fileMenu.addAction(self.newAction)
-
-        self.openAction = QAction("&Open...", self)
-        self.openAction.setShortcut(QKeySequence.StandardKey.Open)
-        self.openAction.triggered.connect(self.onFileOpen)
-        fileMenu.addAction(self.openAction)
-
-        self.saveAction = QAction("&Save", self)
-        self.saveAction.setShortcut(QKeySequence.StandardKey.Save)
-        self.saveAction.triggered.connect(self.onFileSave)
-        fileMenu.addAction(self.saveAction)
-
-        fileMenu.addSeparator()
-
         self.exitAction = QAction("E&xit", self)
         self.exitAction.setShortcut(QKeySequence("Ctrl+Q"))
         self.exitAction.triggered.connect(self.close)
@@ -171,16 +154,6 @@ class MainWindow(QMainWindow):
             self.showStatus("Theme follows the Windows setting.")
         else:
             self.showStatus(f"{theme.capitalize()} theme applied.")
-
-    # Placeholder slots — replace the bodies with your app's file handling.
-    def onFileNew(self) -> None:
-        self.showStatus("File > New selected")
-
-    def onFileOpen(self) -> None:
-        self.showStatus("File > Open selected")
-
-    def onFileSave(self) -> None:
-        self.showStatus("File > Save selected")
 
     def onHelpManual(self) -> None:
         self.openManualAt("")

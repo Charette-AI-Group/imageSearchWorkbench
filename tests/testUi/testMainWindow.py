@@ -68,9 +68,8 @@ def testMenuBarStructure(qtbot) -> None:
     menuTitles = [action.text() for action in mainWindow.menuBar().actions()]
     assert menuTitles == ["&File", "&Help"]
 
-    fileItems = [a.text() for a in mainWindow.fileMenu.actions() if not a.isSeparator()]
-    assert fileItems == ["&New", "&Open...", "&Save", "E&xit"]
-    assert any(a.isSeparator() for a in mainWindow.fileMenu.actions())
+    # Exit alone, with no separator left above it.
+    assert [a.text() for a in mainWindow.fileMenu.actions()] == ["E&xit"]
 
     helpItems = [a.text() for a in mainWindow.helpMenu.actions() if not a.isSeparator()]
     assert helpItems == ["&Theme", "User &Manual...", "&About"]
@@ -113,18 +112,14 @@ def testSavedThemeIsRestoredOnNextLaunch(qtbot) -> None:
     assert reopened.themeActions[themeService.lightTheme].isChecked()
 
 
-def testFileMenuPlaceholdersUpdateStatus(qtbot) -> None:
+def testExitClosesTheWindow(qtbot) -> None:
     mainWindow = MainWindow()
     qtbot.addWidget(mainWindow)
+    mainWindow.show()
 
-    mainWindow.newAction.trigger()
-    assert mainWindow.statusBar().currentMessage() == "File > New selected"
+    mainWindow.exitAction.trigger()
 
-    mainWindow.openAction.trigger()
-    assert mainWindow.statusBar().currentMessage() == "File > Open selected"
-
-    mainWindow.saveAction.trigger()
-    assert mainWindow.statusBar().currentMessage() == "File > Save selected"
+    assert not mainWindow.isVisible()
 
 
 def testAboutOpensTheDialogAndReportsADonation(qtbot, monkeypatch) -> None:
