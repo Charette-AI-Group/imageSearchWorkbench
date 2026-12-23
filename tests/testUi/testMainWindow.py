@@ -267,7 +267,9 @@ def testAMovedAndResizedWindowReopensWhereItWasLeft(qtbot) -> None:
     first = MainWindow()
     qtbot.addWidget(first)
     first.show()
-    first.setGeometry(120, 140, 900, 700)
+    # Small enough for a 1024 x 768 screen, as GitHub's machines have: a window
+    # that does not fit is moved and cut to size when it reopens, and rightly so.
+    first.setGeometry(120, 60, 860, 600)
     qtbot.wait(20)
     expected = first.geometry()
     first.close()
