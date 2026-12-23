@@ -106,11 +106,29 @@ def testNamesListedLongAgoAreListedAgain(qtbot, counter, tmp_path, monkeypatch) 
     assert waitForCount(qtbot, counter, criteria(tmp_path), "And").matched == 2
 
 
+def testATextTypedAsACountArrivesIsCountedToo(qtbot, counter, tmp_path) -> None:
+    """The thread that counted is still ending then, and has nothing more to give."""
+    touch(tmp_path / "Andy.jpg", tmp_path / "Gray.jpg", tmp_path / "Grey.jpg")
+    counts: list[NameCount] = []
+
+    def typeMore(count: NameCount) -> None:
+        counts.append(count)
+        if count.text == "Andy":
+            counter.want(criteria(tmp_path), "Gr?y")
+
+    counter.counted.connect(typeMore)
+    counter.want(criteria(tmp_path), "Andy")
+
+    qtbot.waitUntil(lambda: len(counts) == 2, timeout=5000)
+    assert counts[1] == NameCount("Gr?y", 2, 3)
+
+
 def testTheSameQuestionTwiceIsCountedOnce(qtbot, counter, tmp_path) -> None:
     touch(tmp_path / "Andy.jpg")
     waitForCount(qtbot, counter, criteria(tmp_path), "Andy")
+    worker = counter.worker  # ended, or about to
     counter.want(criteria(tmp_path), "Andy")
-    assert not counter.isCounting()
+    assert counter.worker is worker
     assert counter.lastCount == NameCount("Andy", 1, 1)
 
 

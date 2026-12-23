@@ -119,7 +119,7 @@ class NameCountWorker(StoppableWorker):
         self.key = keyOf(folder)
         self.text = text
         self.names = names
-        self.listing = names is None
+        self.listing = names is None  # until its names have reached the counter
 
     def run(self) -> None:
         names, listedAt = self.names, None
@@ -195,6 +195,9 @@ class NameCounter(QObject):
             return  # the folders changed while it counted
         if result.listedAt is not None:
             self.names, self.namesKey, self.listedAt = result.names, result.key, result.listedAt
+            # Its thread may take a moment more to end. A text wanted meanwhile
+            # must not wait for names from it: they are here, and no more come.
+            self.sender().listing = False
         if result.count.text == self.text:
             self.lastCount = result.count
             self.counted.emit(result.count)
