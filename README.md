@@ -1,5 +1,8 @@
 # Image Search Workbench
 
+**[Image Search Workbench website and downloads](https://charette-ai-group.github.io/imageSearchWorkbench/)**:
+what the app does, a quick start and a short manual, published from `docs/`.
+
 Desktop tool for custom image search. Version 0.6.1.
 
 The version is set in `src/imageSearchWorkbench/__init__.py` and `pyproject.toml`; a test
