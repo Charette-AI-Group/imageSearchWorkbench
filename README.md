@@ -94,6 +94,8 @@ downloads in it.
 drawn by `tools/samplePictures.py`, never anyone's own, and it touches neither the app's settings nor
 its image index.
 
+**Help > App Website** opens the page in the browser; its address is `appConfig.websiteUrl`.
+
 ## Structure
 
 | Layer | Folder | Purpose |

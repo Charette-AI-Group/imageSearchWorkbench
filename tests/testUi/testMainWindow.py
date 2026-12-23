@@ -72,7 +72,7 @@ def testMenuBarStructure(qtbot) -> None:
     assert [a.text() for a in mainWindow.fileMenu.actions()] == ["E&xit"]
 
     helpItems = [a.text() for a in mainWindow.helpMenu.actions() if not a.isSeparator()]
-    assert helpItems == ["&Theme", "User &Manual...", "&About"]
+    assert helpItems == ["&Theme", "User &Manual...", "App &Website", "&About"]
 
 
 def testThemeMenuOffersSystemLightDark(qtbot) -> None:
@@ -143,6 +143,32 @@ def openedUrls(monkeypatch) -> list[str]:
         lambda url: opened.append(url.toString()) or True,
     )
     return opened
+
+
+def testTheWebsiteOpensInTheBrowser(qtbot, monkeypatch) -> None:
+    opened = openedUrls(monkeypatch)
+    mainWindow = MainWindow()
+    qtbot.addWidget(mainWindow)
+
+    mainWindow.websiteAction.trigger()
+
+    assert opened == [appConfig.websiteUrl]
+    assert "website is opening" in mainWindow.statusBar().currentMessage()
+
+
+def testAWebsiteThatCannotBeOpenedIsNamedInADialog(qtbot, monkeypatch) -> None:
+    """So its address can still be copied into a browser by hand."""
+    monkeypatch.setattr("imageSearchWorkbench.ui.mainWindow.QDesktopServices.openUrl",
+                        lambda url: False)
+    mainWindow = MainWindow()
+    qtbot.addWidget(mainWindow)
+    shown: list[tuple[str, str]] = []
+    monkeypatch.setattr(mainWindow, "showError", lambda title, text: shown.append((title, text)))
+
+    mainWindow.websiteAction.trigger()
+
+    assert len(shown) == 1 and appConfig.websiteUrl in shown[0][1]
+    assert "opening" not in mainWindow.statusBar().currentMessage()
 
 
 def testManualHasTheStandardHelpShortcut(qtbot) -> None:

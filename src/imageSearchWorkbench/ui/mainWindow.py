@@ -126,6 +126,10 @@ class MainWindow(QMainWindow):
         self.manualAction.triggered.connect(self.onHelpManual)
         helpMenu.addAction(self.manualAction)
 
+        self.websiteAction = QAction("App &Website", self)
+        self.websiteAction.triggered.connect(self.onHelpWebsite)
+        helpMenu.addAction(self.websiteAction)
+
         self.aboutAction = QAction("&About", self)
         self.aboutAction.triggered.connect(self.onHelpAbout)
         helpMenu.addAction(self.aboutAction)
@@ -154,6 +158,13 @@ class MainWindow(QMainWindow):
             self.showStatus("Theme follows the Windows setting.")
         else:
             self.showStatus(f"{theme.capitalize()} theme applied.")
+
+    def onHelpWebsite(self) -> None:
+        if QDesktopServices.openUrl(QUrl(appConfig.websiteUrl)):
+            self.showStatus("The app's website is opening in your browser.")
+        else:
+            self.showError("App Website", "Windows could not open a browser. "
+                           f"The app's website is at:\n\n{appConfig.websiteUrl}")
 
     def onHelpManual(self) -> None:
         self.openManualAt("")

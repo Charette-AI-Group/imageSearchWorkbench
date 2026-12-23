@@ -23,6 +23,8 @@ copyrightHolder = "Charette AI Group, LLC"
 # createNewApp rewrites the package name throughout, so this follows the repo
 # it actually creates without anyone having to remember to edit it.
 repoUrl = "https://github.com/Charette-AI-Group/imageSearchWorkbench"
+# Help > App Website: docs/index.html, served by GitHub Pages.
+websiteUrl = "https://charette-ai-group.github.io/imageSearchWorkbench/"
 
 # Donate button, shared across the Charette AI Group applications so they look
 # like they come from the same place.
