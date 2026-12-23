@@ -50,7 +50,8 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 ; Windows 10 1809, the oldest that Qt 6 supports.
 MinVersion=10.0.17763
-; The project has no LICENSE file, so setup shows no licence page.
+; Shown on the first page, so the licence is read before anything is written.
+LicenseFile=..\LICENSE
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
