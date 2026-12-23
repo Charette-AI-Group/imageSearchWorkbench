@@ -479,5 +479,10 @@ The app is a development platform, so each option is self-contained:
 4. **Tests**: extend `tests/searchFixtures.py::everythingSet`; the round-trip tests then
    cover the new controls and their persistence.
 
+## Licence
+
+[MIT](LICENSE), © 2026 Charette AI Group, LLC. That covers this repository's own code. What the app
+is built on (PySide6, onnxruntime, numpy) and the AI model it downloads have licences of their own.
+
 ---
 *Created from the Qt App Template.*
