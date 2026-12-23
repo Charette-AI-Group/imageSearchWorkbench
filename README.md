@@ -80,6 +80,17 @@ temporary folder, checks the installed copy and uninstalls it, as the workflow d
 - **The AI model is in neither**: the app downloads it when it is first needed. An installed copy
   and the one run from this folder share their settings, model and image index.
 
+## Website
+
+`docs/index.html` is the app's page, in the style of the NetScope and CloakClip ones: what the app is
+for, a quick start, a manual shorter than `docs/manual/README.md`, and the downloads. GitHub Pages
+serves it from the `docs` folder of `main`. For a new version, change the version and the sizes of the
+downloads in it.
+
+`python tools\makeSiteImages.py` takes its screenshots again, from the real app. They show pictures
+drawn by `tools/samplePictures.py`, never anyone's own, and it touches neither the app's settings nor
+its image index.
+
 ## Structure
 
 | Layer | Folder | Purpose |
@@ -90,7 +101,8 @@ temporary folder, checks the installed copy and uninstalls it, as the workflow d
 | Services | `src/imageSearchWorkbench/services/` | Business logic (no Qt widgets) |
 | Models | `src/imageSearchWorkbench/models/` | Plain Python data types |
 | Resources | `src/imageSearchWorkbench/resources/` | The app icon (`.ico`, `.png`), drawn by `tools/makeIcons.py` |
-| Tools | `tools/` | Developer scripts, not part of the app: the icons, the builds |
+| Tools | `tools/` | Developer scripts, not part of the app: the icons, the builds, the website's pictures |
+| Website | `docs/index.html`, `docs/style.css`, `docs/img/` | One page, for GitHub Pages; see [below](#website) |
 | Installer | `installer/imageSearchWorkbench.iss` | What the Windows installer does (Inno Setup) |
 
 See `AGENTS.md` for architecture and naming conventions (for you and AI agents).
