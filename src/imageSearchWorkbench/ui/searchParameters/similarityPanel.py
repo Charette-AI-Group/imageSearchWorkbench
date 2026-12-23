@@ -31,6 +31,7 @@ from imageSearchWorkbench.models.searchParameters import (
     SimilarityCriteria,
     SimilarityMethod,
 )
+from imageSearchWorkbench.services import browseFolderService
 from imageSearchWorkbench.services.searchParametersService import (
     methodsOffered,
     similarityMethodLabels,
@@ -155,10 +156,21 @@ class SimilarityPanel(QWidget):
         self.changed.emit()
 
     def onBrowseReference(self) -> None:
+        """Open where a picture was last chosen with this button.
+
+        Not where the picture in the box is: Find Copies of This Image puts one from
+        the search folders there. It is selected when it is in the folder opened.
+        """
+        text = self.referenceEdit.text().strip()
+        current = Path(text) if text else None
+        key = browseFolderService.pictureKey
+        start = browseFolderService.startFor(key, current.parent if current else None)
+        if current is not None and current.parent == start:
+            start = current
         chosen, _ = QFileDialog.getOpenFileName(
-            self, "Choose the Picture to Look For", self.referenceEdit.text(), imageFilter
-        )
+            self, "Choose the Picture to Look For", str(start), imageFilter)
         if chosen:
+            browseFolderService.remember(key, Path(chosen).parent)
             self.referenceEdit.setText(str(Path(chosen)))
 
     def setPicture(self, picture: Path) -> None:

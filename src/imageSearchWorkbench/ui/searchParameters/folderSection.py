@@ -11,6 +11,8 @@ or another folder altogether; the choice takes the old folder's place.
 The list is always in path order (`folderSortKey`), however and whenever the
 folders were added.
 
+Add Folders... opens where it was last used (browseFolderService).
+
 Either dialog picks several folders at once: Ctrl-click each one, or
 Shift-click the first and last of a run.
 
@@ -40,6 +42,7 @@ from PySide6.QtWidgets import (
 
 from imageSearchWorkbench.models.folderImageCount import CountCriteria, FolderImageCount
 from imageSearchWorkbench.models.searchParameters import SearchParameters
+from imageSearchWorkbench.services import browseFolderService
 from imageSearchWorkbench.services.folderCheckService import nearestExistingFolder
 from imageSearchWorkbench.services.folderCountService import (
     FolderCounter,
@@ -193,8 +196,12 @@ class FolderSection(SearchSection):
         return chooseFolders(self, title, start)
 
     def onAddFolder(self) -> None:
-        start = self.folders()[-1] if self.folders() else None
-        self.addFolders(self.chooseFolders("Add Search Folders", start))
+        key, listed = browseFolderService.searchFoldersKey, self.folders()
+        start = browseFolderService.startFor(key, listed[-1].parent if listed else None)
+        chosen = self.chooseFolders("Add Search Folders", start)
+        if chosen:  # they were picked in the folder that holds them
+            browseFolderService.remember(key, chosen[0].parent)
+        self.addFolders(chosen)
 
     def onFolderActivated(self, item: QTreeWidgetItem, _column: int = folderColumn) -> None:
         """Open the dialog at this folder, so a child or parent is one step away."""

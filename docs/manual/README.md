@@ -57,7 +57,10 @@ italics with a warning sign, and the status bar says how many were not found. Do
 closest folder that still exists. **Remove Missing** removes them all at once; leave them if the drive will be back. A search cannot start while a missing folder
 is listed.
 
-Everything on this tab is remembered when you close the app.
+Everything on this tab is remembered when you close the app. **Add Folders...** and **Choose
+Image...** each open where you last chose something with that same button, even after the app was
+closed. The first time, they open next to the last folder listed and at the picture in the box;
+if there is none, in your Pictures folder.
 
 **Reset to Defaults** puts every step back the way it was when the app was first installed.
 

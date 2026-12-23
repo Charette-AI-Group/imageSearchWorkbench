@@ -6,7 +6,7 @@ from parametersViewHelpers import makeView, shutDownViews  # noqa: F401 - a fixt
 from PySide6.QtCore import QPoint, Qt
 
 from imageSearchWorkbench.models.searchParameters import SearchParameters
-from imageSearchWorkbench.services import searchParametersService
+from imageSearchWorkbench.services import browseFolderService, searchParametersService
 
 
 def testStepOneIsWhereToLook(qtbot) -> None:
@@ -179,7 +179,7 @@ def testAddFoldersAddsEveryFolderPicked(qtbot, tmp_path, monkeypatch) -> None:
 
     section.addFolderButton.click()
 
-    assert asked == [("Add Search Folders", None)]
+    assert asked == [("Add Search Folders", browseFolderService.picturesFolder())]
     assert section.folders() == [a, b]
     assert section.addFolderButton.text() == "Add Folders..."
     assert "Ctrl-click" in section.addFolderButton.toolTip()

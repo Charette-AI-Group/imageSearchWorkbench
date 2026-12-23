@@ -89,7 +89,9 @@ in the palette's highlight colour, and opens into its page.
   are picked with `ui/dialogs/folderPicker.py`, which takes several at once (Ctrl-click,
   Shift-click). On Windows it opens the system's own folder dialog through COM (`ctypes`),
   since Qt's native folder dialog returns only one folder; elsewhere, or if that fails, it
-  uses Qt's own dialog with extended selection. The folders are listed in a two-column
+  uses Qt's own dialog with extended selection. Add Folders... and Choose Image... each open
+  where that button was last used (`services/browseFolderService.py`): given no folder, Windows
+  opens at the last one used by any dialog of the same `python.exe`. The folders are listed in a two-column
   `FolderTable` (`ui/searchParameters/folderTable.py`) whose Images Found column comes from
   `services/folderCountService.py`: `FolderCounter` counts each folder's files by type on
   a `FolderCountWorker` thread, and keeps the counts for the current File Types and
